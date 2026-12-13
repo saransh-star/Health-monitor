@@ -49,9 +49,6 @@ Lab biomarker calibration (`HbA1c`, `LDL`, `Blood Pressure`), wearable telemetry
 
 ---
 
-## System Architecture
-
-![NutriSnap System Architecture](docs/images/architecture.svg)
 
 ### End-to-End Architecture (Mermaid)
 
@@ -166,4 +163,3 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 ## Documentation
 
 - **System Architecture & Schema**: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- **Interview Q&A & Tradeoffs**: [docs/INTERVIEW_GUIDE.md](docs/INTERVIEW_GUIDE.md)
