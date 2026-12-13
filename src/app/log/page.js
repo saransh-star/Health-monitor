@@ -1,7 +1,10 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { getAllMeals, deleteMeal, saveMeal, getProfile } from '../actions';
+import { getAllMeals, deleteMeal, saveMeal, getProfile, searchMealsSemantically } from '../actions';
+import { getLocalDateString, getLocalDateTimeInputValue } from '../lib/dateUtils';
+import { getGuestMeals, addGuestMeal, deleteGuestMeal, getGuestProfile } from '../lib/guestStore';
+import { useUser } from '@clerk/nextjs';
 import NutritionCard from '../components/NutritionCard';
 import ThemeSwitcher from '../components/ThemeSwitcher';
 import {
@@ -16,12 +19,16 @@ import {
 } from 'react-icons/lu';
 
 export default function LogPage() {
+    const { isLoaded, isSignedIn } = useUser();
     const [view, setView] = useState('today'); // 'today' | 'all'
     const [meals, setMeals] = useState([]);
     const [todayTotals, setTodayTotals] = useState({ calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0 });
     const [profile, setProfile] = useState(null);
     const [searchQuery, setSearchQuery] = useState('');
+    const [semanticResults, setSemanticResults] = useState(null);
+    const [isSearching, setIsSearching] = useState(false);
     const [showManualModal, setShowManualModal] = useState(false);
+    const [saveError, setSaveError] = useState(null);
     const [mounted, setMounted] = useState(false);
 
     // Manual Meal Form State
@@ -33,7 +40,7 @@ export default function LogPage() {
         carbs: '',
         fat: '',
         fiber: '',
-        time: new Date().toISOString().slice(0, 16),
+        time: getLocalDateTimeInputValue(),
     });
 
     // SWR Instant Hydration
@@ -53,24 +60,19 @@ export default function LogPage() {
     }, []);
 
     const loadMeals = useCallback(async () => {
+        if (!isLoaded) return;
         try {
-            const offset = new Date().getTimezoneOffset();
-            const [all, p] = await Promise.all([
-                getAllMeals(),
-                getProfile(),
-            ]);
+            const [all, p] = isSignedIn
+                ? await Promise.all([getAllMeals(), getProfile()])
+                : [getGuestMeals(), getGuestProfile()];
 
             setProfile(p);
 
-            const now = new Date();
-            now.setMinutes(now.getMinutes() - offset);
-            const todayStr = now.toISOString().split('T')[0];
+            const todayStr = getLocalDateString(new Date());
 
             const todayMeals = all.filter((m) => {
                 if (!m.timestamp) return false;
-                const d = new Date(m.timestamp);
-                d.setMinutes(d.getMinutes() - offset);
-                return d.toISOString().split('T')[0] === todayStr;
+                return getLocalDateString(m.timestamp) === todayStr;
             });
 
             const totals = {
@@ -101,20 +103,24 @@ export default function LogPage() {
         } finally {
             setMounted(true);
         }
-    }, [view]);
+    }, [view, isLoaded, isSignedIn]);
 
     useEffect(() => {
         loadMeals();
     }, [loadMeals]);
 
     const handleDelete = async (id) => {
-        await deleteMeal(id);
+        const res = await deleteMeal(id);
+        if (res?.localOnly || !isSignedIn) {
+            deleteGuestMeal(id);
+        }
         await loadMeals();
     };
 
     const handleManualSubmit = async (e) => {
         e.preventDefault();
         if (!manualForm.name.trim()) return;
+        setSaveError(null);
 
         const cal = parseInt(manualForm.calories, 10) || 0;
         const pro = parseFloat(manualForm.protein) || 0;
@@ -144,7 +150,14 @@ export default function LogPage() {
         };
 
         const isoTime = new Date(manualForm.time).toISOString();
-        await saveMeal(newMeal, isoTime);
+        const res = await saveMeal(newMeal, isoTime);
+        if (!res?.success) {
+            setSaveError(res?.error || 'Failed to save meal.');
+            return;
+        }
+        if (res?.localOnly || !isSignedIn) {
+            addGuestMeal(newMeal, isoTime);
+        }
 
         setShowManualModal(false);
         setManualForm({
@@ -155,11 +168,47 @@ export default function LogPage() {
             carbs: '',
             fat: '',
             fiber: '',
-            time: new Date().toISOString().slice(0, 16),
+            time: getLocalDateTimeInputValue(),
         });
 
         await loadMeals();
     };
+
+    // Debounced deterministic macro + keyword search over logged meals
+    useEffect(() => {
+        if (!searchQuery.trim()) {
+            setSemanticResults(null);
+            return;
+        }
+
+        const timer = setTimeout(async () => {
+            setIsSearching(true);
+            try {
+                if (isSignedIn) {
+                    const results = await searchMealsSemantically(searchQuery);
+                    setSemanticResults(results);
+                } else {
+                    const q = searchQuery.trim().toLowerCase();
+                    const all = getGuestMeals();
+                    const results = all.filter((m) => {
+                        if (q.includes('high protein')) return (m.totalProtein || 0) >= 20;
+                        if (q.includes('low carb') || q.includes('keto')) return (m.totalCarbs || 0) <= 25;
+                        if (q.includes('high fiber')) return (m.totalFiber || 0) >= 6;
+                        if (q.includes('low calorie') || q.includes('light')) return (m.totalCalories || 0) <= 400;
+                        const foodNames = m.foods?.map((f) => `${f.name} ${f.portion || ''}`.toLowerCase()).join(' ') || '';
+                        return foodNames.includes(q);
+                    });
+                    setSemanticResults(results);
+                }
+            } catch (err) {
+                console.warn('Diary search error:', err);
+            } finally {
+                setIsSearching(false);
+            }
+        }, 250);
+
+        return () => clearTimeout(timer);
+    }, [searchQuery, isSignedIn]);
 
     if (!mounted) {
         return (
@@ -174,7 +223,10 @@ export default function LogPage() {
         );
     }
 
-    const filteredMeals = meals.filter((m) => {
+    // Active meals list (swaps to semantic results if active query exists)
+    const activeMealsList = semanticResults !== null ? semanticResults : meals;
+    const filteredMeals = activeMealsList.filter((m) => {
+        if (semanticResults !== null) return true; // Vector similarity filter already applied
         if (!searchQuery.trim()) return true;
         const q = searchQuery.toLowerCase();
         const foodNames = m.foods?.map((f) => f.name.toLowerCase()).join(' ') || '';
@@ -211,34 +263,58 @@ export default function LogPage() {
                 </div>
             </div>
 
-            {/* Segmented Timeline Filter & Search Bar */}
+            {/* Segmented Timeline Filter & AI Semantic Search Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="nutri-segmented sm:w-72">
                     <button
                         type="button"
-                        onClick={() => setView('today')}
-                        className={`flex-1 nutri-segmented-item ${view === 'today' ? 'nutri-segmented-item-active' : ''}`}
+                        onClick={() => {
+                            setView('today');
+                            setSemanticResults(null);
+                            setSearchQuery('');
+                        }}
+                        className={`flex-1 nutri-segmented-item ${view === 'today' && !semanticResults ? 'nutri-segmented-item-active' : ''}`}
                     >
                         Today&apos;s Diary
                     </button>
                     <button
                         type="button"
-                        onClick={() => setView('all')}
-                        className={`flex-1 nutri-segmented-item ${view === 'all' ? 'nutri-segmented-item-active' : ''}`}
+                        onClick={() => {
+                            setView('all');
+                            setSemanticResults(null);
+                            setSearchQuery('');
+                        }}
+                        className={`flex-1 nutri-segmented-item ${view === 'all' && !semanticResults ? 'nutri-segmented-item-active' : ''}`}
                     >
                         All History
                     </button>
                 </div>
 
-                <div className="relative sm:w-64">
-                    <LuSearch className="absolute left-3 top-3 text-xs text-[var(--text-muted)]" />
+                <div className="relative sm:w-80">
+                    <div className="absolute left-3 top-2.5 flex items-center gap-1 text-[var(--accent-primary)] pointer-events-none">
+                        <LuSparkles className="text-xs" />
+                    </div>
                     <input
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search logged food items..."
-                        className="w-full pl-8 pr-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
+                        placeholder="Search meals or macros (e.g. 'high protein', 'paneer')..."
+                        className="w-full pl-8 pr-8 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] transition-colors"
                     />
+                    {isSearching ? (
+                        <div className="absolute right-3 top-2.5 w-3.5 h-3.5 border-2 border-[var(--accent-primary)] border-t-transparent rounded-full animate-spin" />
+                    ) : searchQuery ? (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setSearchQuery('');
+                                setSemanticResults(null);
+                            }}
+                            className="absolute right-2.5 top-2.5 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)]"
+                        >
+                            <LuX />
+                        </button>
+                    ) : null}
                 </div>
             </div>
 
@@ -357,6 +433,11 @@ export default function LogPage() {
                         </div>
 
                         <form onSubmit={handleManualSubmit} className="space-y-3 text-xs">
+                            {saveError && (
+                                <div className="p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs">
+                                    {saveError}
+                                </div>
+                            )}
                             <div className="space-y-1">
                                 <label className="font-semibold text-[var(--text-primary)]">Meal / Food Name *</label>
                                 <input
@@ -476,14 +557,8 @@ export default function LogPage() {
 
 function groupMealsByDate(meals) {
     const groups = {};
-    const offset = new Date().getTimezoneOffset();
     meals.forEach((m) => {
-        let dateStr = 'unknown';
-        if (m.timestamp) {
-            const d = new Date(m.timestamp);
-            d.setMinutes(d.getMinutes() - offset);
-            dateStr = d.toISOString().split('T')[0];
-        }
+        const dateStr = m.timestamp ? getLocalDateString(m.timestamp) : 'unknown';
         if (!groups[dateStr]) groups[dateStr] = [];
         groups[dateStr].push(m);
     });
@@ -491,15 +566,10 @@ function groupMealsByDate(meals) {
 }
 
 function formatDate(dateStr) {
-    const offset = new Date().getTimezoneOffset();
-    const today = new Date();
-    today.setMinutes(today.getMinutes() - offset);
-    const todayStr = today.toISOString().split('T')[0];
-
+    const todayStr = getLocalDateString(new Date());
     const yesterday = new Date();
-    yesterday.setMinutes(yesterday.getMinutes() - offset);
     yesterday.setDate(yesterday.getDate() - 1);
-    const yesterdayStr = yesterday.toISOString().split('T')[0];
+    const yesterdayStr = getLocalDateString(yesterday);
 
     if (dateStr === todayStr) return 'Today';
     if (dateStr === yesterdayStr) return 'Yesterday';

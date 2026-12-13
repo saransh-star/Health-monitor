@@ -113,7 +113,7 @@ export default function AIInsightsCard({
                     <div>
                         <div className="flex items-center gap-2">
                             <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
-                                Gemini AI Nutrition Coach
+                                LangGraph Nutrition Coach
                             </h2>
                             <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/20">
                                 Stored
@@ -170,7 +170,7 @@ export default function AIInsightsCard({
                     <div className="flex items-center gap-2">
                         <div className="w-5 h-5 rounded-full bg-[var(--accent-primary)]/30 animate-spin" />
                         <span className="text-xs font-semibold text-[var(--accent-primary)]">
-                            Gemini is evaluating your daily macros and caloric pacing...
+                            LangGraph is evaluating your daily macros and caloric pacing...
                         </span>
                     </div>
                     <div className="space-y-2">
@@ -194,13 +194,13 @@ export default function AIInsightsCard({
                     </div>
 
                     <p className="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed font-normal">
-                        "{aiInsightText}"
+                        &ldquo;{aiInsightText}&rdquo;
                     </p>
 
                     <div className="pt-2 border-t border-[var(--border-color)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
                         <div className="flex items-center gap-1.5">
                             <LuShieldCheck className="text-emerald-400 text-xs" />
-                            <span>Persisted locally • Updates only when you tap 'Update Insight'</span>
+                            <span>Persisted locally • Updates only when you tap &apos;Update Insight&apos;</span>
                         </div>
                         <Link
                             href="/insights"

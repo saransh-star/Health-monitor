@@ -9,6 +9,9 @@ import AIInsightsCard from './components/AIInsightsCard';
 import NutritionCard from './components/NutritionCard';
 import DashboardSkeleton from './components/DashboardSkeleton';
 import { getDashboardBundle, deleteMeal } from './actions';
+import { getLocalDateString } from './lib/dateUtils';
+import { computeGuestDashboardBundle, deleteGuestMeal } from './lib/guestStore';
+import { useUser } from '@clerk/nextjs';
 import Link from 'next/link';
 import {
     LuUtensils,
@@ -20,13 +23,14 @@ import {
 const CACHE_KEY = 'nutrisnap_dashboard_cache';
 
 export default function Dashboard() {
+    const { isLoaded, isSignedIn } = useUser();
     const [profile, setProfile] = useState(null);
     const [calories, setCalories] = useState(0);
     const [macros, setMacros] = useState({ protein: 0, carbs: 0, fat: 0, fiber: 0 });
     const [recentMeals, setRecentMeals] = useState([]);
     const [streak, setStreak] = useState(0);
     const [weeklyStats, setWeeklyStats] = useState([]);
-    const [selectedDateStr, setSelectedDateStr] = useState(() => new Date().toISOString().split('T')[0]);
+    const [selectedDateStr, setSelectedDateStr] = useState(() => getLocalDateString(new Date()));
     const [mounted, setMounted] = useState(false);
     const [loadingStats, setLoadingStats] = useState(false);
 
@@ -52,12 +56,15 @@ export default function Dashboard() {
         }
     }, []);
 
-    // 2. High-performance single-roundtrip bundle fetching
+    // 2. High-performance single-roundtrip bundle fetching (or guestStore when signed out)
     const loadData = useCallback(async (targetDate = null) => {
+        if (!isLoaded) return;
         try {
             setLoadingStats(true);
             const offset = new Date().getTimezoneOffset();
-            const bundle = await getDashboardBundle(offset, targetDate);
+            const bundle = isSignedIn
+                ? await getDashboardBundle(offset, targetDate)
+                : computeGuestDashboardBundle(targetDate);
 
             if (bundle) {
                 if (bundle.profile) setProfile(bundle.profile);
@@ -71,7 +78,6 @@ export default function Dashboard() {
                     setWeeklyStats(bundle.weeklyStats);
                 }
 
-                // Update SWR cache
                 try {
                     sessionStorage.setItem(CACHE_KEY, JSON.stringify(bundle));
                 } catch (e) {}
@@ -82,7 +88,7 @@ export default function Dashboard() {
             setLoadingStats(false);
             setMounted(true);
         }
-    }, []);
+    }, [isLoaded, isSignedIn]);
 
     useEffect(() => {
         loadData(selectedDateStr);
@@ -93,7 +99,10 @@ export default function Dashboard() {
     };
 
     const handleDeleteMeal = async (mealId) => {
-        await deleteMeal(mealId);
+        const res = await deleteMeal(mealId);
+        if (res?.localOnly) {
+            deleteGuestMeal(mealId);
+        }
         loadData(selectedDateStr);
     };
 
@@ -103,10 +112,10 @@ export default function Dashboard() {
     }
 
     const target = profile?.dailyCalorieTarget || 1800;
-    const proteinTarget = profile?.dailyCalorieTarget ? Math.round((profile.dailyCalorieTarget * 0.3) / 4) : 135;
-    const carbsTarget = profile?.dailyCalorieTarget ? Math.round((profile.dailyCalorieTarget * 0.4) / 4) : 180;
-    const fatTarget = profile?.dailyCalorieTarget ? Math.round((profile.dailyCalorieTarget * 0.25) / 9) : 50;
-    const fiberTarget = 30;
+    const proteinTarget = profile?.preferences?.proteinTarget || Math.round((target * 0.3) / 4);
+    const carbsTarget = profile?.preferences?.carbsTarget || Math.round((target * 0.4) / 4);
+    const fatTarget = profile?.preferences?.fatTarget || Math.round((target * 0.25) / 9);
+    const fiberTarget = profile?.preferences?.fiberTarget || 30;
 
     return (
         <div className="space-y-6 animate-fade-in max-w-7xl mx-auto pb-10">
@@ -143,14 +152,6 @@ export default function Dashboard() {
                             <CalorieProgressRing
                                 consumed={calories}
                                 target={target}
-                                protein={macros.protein}
-                                proteinTarget={proteinTarget}
-                                carbs={macros.carbs}
-                                carbsTarget={carbsTarget}
-                                fat={macros.fat}
-                                fatTarget={fatTarget}
-                                fiber={macros.fiber}
-                                fiberTarget={fiberTarget}
                                 size={230}
                             />
                         </div>

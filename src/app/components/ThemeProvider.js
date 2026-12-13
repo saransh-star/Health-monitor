@@ -153,7 +153,8 @@ export function ThemeProvider({ children }) {
     };
 
     useEffect(() => {
-        const saved = localStorage.getItem('nutrisnap-theme') || 'ai-nebula';
+        const paramTheme = new URLSearchParams(window.location.search).get('theme');
+        const saved = paramTheme || localStorage.getItem('nutrisnap-theme') || 'ai-nebula';
         setThemeState(saved);
         applyTheme(saved);
         setMounted(true);

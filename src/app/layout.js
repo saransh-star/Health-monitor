@@ -15,14 +15,12 @@ export const viewport = {
     ],
     width: 'device-width',
     initialScale: 1,
-    maximumScale: 1,
-    userScalable: false,
     viewportFit: 'cover',
 };
 
 export const metadata = {
-    title: 'NutriSnap — Intelligent AI Nutrition & Health Companion',
-    description: 'Transform your health with intelligent nutrition tracking, multimodal AI meal recognition, and personalized daily wellness coaching.',
+    title: 'NutriSnap — LangGraph Clinical Nutrition & Health Monitor',
+    description: 'Track nutrition with a deterministic LangGraph verification pipeline, IFCT 2017 clinical grounding, and personal health analytics.',
     manifest: '/manifest.json',
     appleWebApp: {
         capable: true,
@@ -42,7 +40,8 @@ export default function RootLayout({ children }) {
                         dangerouslySetInnerHTML={{
                             __html: `
                                 try {
-                                    const saved = localStorage.getItem('nutrisnap-theme') || 'ai-nebula';
+                                    const paramTheme = new URLSearchParams(window.location.search).get('theme');
+                                    const saved = paramTheme || localStorage.getItem('nutrisnap-theme') || 'ai-nebula';
                                     let effective = saved;
                                     if (saved === 'system') {
                                         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;

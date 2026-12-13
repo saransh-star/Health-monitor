@@ -1,231 +1,79 @@
 # NutriSnap — System Architecture & Technical Documentation
 
-NutriSnap is an AI-powered, mobile-first Progressive Web Application (PWA) designed to track daily nutrition effortlessly. Users snap photos of meals, and Google Gemini AI multimodal vision analyzes the food items, portions, calories, macronutrients, and health scores, persisting them to PostgreSQL with offline-first fallback queues.
+NutriSnap is a full-stack clinical nutrition and health-monitoring Progressive Web Application (PWA) built with **Next.js 15 (App Router)**, **LangChain / LangGraph**, **PostgreSQL (`pg` + `pgvector`)**, and **Clerk Auth**, with an offline-first **Guest Mode (`localStorage`)** and **zero external AI API dependencies**.
+
+![NutriSnap System Architecture](images/architecture.svg)
 
 ---
 
-## 1. High-Level Architecture
+## 1. Deterministic LangChain + LangGraph Verification Pipeline
 
+Every meal input (natural language text, photo + notes, or external MCP call) flows through a cyclic `StateGraph` defined in `src/app/lib/ai/graph/workflow.js`:
+
+```mermaid
+flowchart LR
+    A[User Input: Text / Barcode / MCP] --> B[1. Decomposer RunnableLambda]
+    B --> C[2. Retriever: LangChain Document BM25 + Trigram RAG]
+    C --> D[3. Synthesizer: Macro Scaling + Biomarker Context]
+    D --> E{Atwater & Density Audit}
+    E -- Pass --> F[Final Audited Meal Payload]
+    E -- "Needs Calibration (<=2x)" --> G[4. Calibrator: Snap to IFCT 2017]
+    G --> D
 ```
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                             Client Layer (PWA)                              │
-│  - Next.js 15 App Router (React 19) + Tailwind CSS v4                       │
-│  - Clerk Auth SDK (@clerk/nextjs)                                           │
-│  - Canvas Image Compression (1024x1024, JPEG 0.85)                          │
-│  - IndexedDB ("NutriSnapDB" -> pendingUploads offline queue)                │
-└──────────────────────┬───────────────────────────────┬──────────────────────┘
-                       │                               │
-                       │ REST API Requests             │ Server Actions
-                       ▼                               ▼
-┌──────────────────────────────────────┐     ┌────────────────────────────────┐
-│           Route Handlers             │     │      Next.js Server Actions    │
-│  - POST /api/analyze                 │     │  - initDb()                    │
-│  - POST /api/analyze-text            │     │  - getProfile() / saveProfile()│
-│  - POST /api/get-insight             │     │  - getAllMeals() / saveMeal()  │
-└──────────────────┬───────────────────┘     │  - getWeightHistory() / ...    │
-                   │                         │  - getDashboardStats()         │
-                   ▼                         │  - getWeeklyStats()            │
-┌──────────────────────────────────────┐     └───────────────┬────────────────┘
-│            AI Vision Engine          │                     │
-│  - Google Gemini 3 Flash Preview     │                     │ pg Pool Query
-│  - Multimodal Vision & JSON Schema   │                     ▼
-└──────────────────────────────────────┘     ┌────────────────────────────────┐
-                                             │      PostgreSQL Database       │
-                                             │  - profiles (user profile)     │
-                                             │  - meals (JSONB nutrition)     │
-                                             │  - weights (weight logs)       │
-                                             └────────────────────────────────┘
-```
+
+1. **Decomposer (`src/app/lib/ai/graph/nodes/decomposer.js`)**: Uses `@langchain/core/runnables` (`RunnableLambda`) to split multi-item meal descriptions (`"2 whole wheat rotis, 1 katori dal tadka, 100g paneer tikka"`), extract quantities/units, and estimate gram weights via ICMR-NIN / IFCT portion heuristics (`src/app/lib/ai/guardrails.js`).
+2. **Retriever (`src/app/lib/ai/graph/nodes/retriever.js` & `src/app/lib/ai/rag.js`)**: Wraps `CLINICAL_FOOD_DATABASE` (IFCT 2017 & USDA FoodData Central) as LangChain `Document` objects and scores candidates using culinary synonym expansion (`phulka -> roti`, `dahi -> curd`, `chawal -> rice`), token matching, and character-trigram similarity.
+3. **Synthesizer (`src/app/lib/ai/graph/nodes/synthesizer.js`)**: Scales per-100g macros to estimated grams, fetches authenticated user blood biomarkers (`HbA1c`, `LDL`, `BP`) via `biometricClient.js`, computes a `1–10` health score, and generates tailored clinical tips & swaps.
+4. **Calibrator & Guardrails (`calibrator.js` & `guardrails.js`)**: Runs deterministic Atwater verification (`4P + 4C + 9F` within ±12%) and physical caloric density checks (`<= 9.0 kcal/g`), snapping drifting items to IFCT 2017 standards up to 2 iterations.
 
 ---
 
-## 2. End-to-End User & Data Flows
+## 2. Offline Barcode & Packaged Food Engine
 
-### A. Photo Capture & Analysis Flow
-1. **Capture/Upload**: The user captures photos via the camera or selects files from gallery in `src/app/scan/page.js`.
-2. **Client-Side Compression**: `compressImage()` downscales the image to a maximum dimension of 1024x1024 via HTML5 Canvas and converts it to a JPEG data URL (quality: 0.85).
-3. **EXIF Timestamp Extraction**: The file's `lastModified` timestamp is converted to client local time (`YYYY-MM-DDThh:mm`) so meals photographed earlier are logged at the correct time.
-4. **Multimodal API Request**: The Base64 strings are posted to `/api/analyze` along with any optional text description provided by the user.
-5. **Gemini Vision Processing**: Google GenAI invokes `gemini-3-flash-preview` with a strict JSON system prompt to extract foods, portions, calories, protein, carbs, fat, fiber, health score, weight loss tip, and healthy alternative.
-6. **Offline Fallback Queue**: If the AI API returns a 429 (rate limit) or 503 (busy/overloaded), the compressed images are automatically stored in IndexedDB (`NutriSnapDB.pendingUploads`). The user can retry with one tap once connection or quota recovers.
-7. **Confirmation & Persistence**: The user reviews the breakdown in `NutritionCard` and clicks "Log This Meal", which invokes the `saveMeal` server action to store the JSONB payload into PostgreSQL.
-
-### B. Dashboard & Macro Calculation Flow
-1. **Timezone Offset Transmission**: When loading `src/app/page.js` or `src/app/log/page.js`, the client's `getTimezoneOffset()` is passed to `getDashboardStats()` and `getWeeklyStats()`.
-2. **Aggregation**: The server calculates the consumed calories and macros for the client's local "today".
-3. **Streak Computation**: The server iterates backward day-by-day (up to 365 days) checking for at least one meal logged on each consecutive calendar day.
+`src/app/lib/barcodeCatalog.js` provides a curated 24-item FSSAI-grounded packaged food catalog (`BARCODE_CATALOG`) wrapped as LangChain `Document` instances:
+- **Live Browser Scanning**: `src/app/scan/page.js` uses the native `BarcodeDetector` Web API (`ean_13`, `ean_8`, `upc_a`, `upc_e`, `code_128`, `qr_code`) over `getUserMedia` to auto-capture barcodes.
+- **Clinical Scoring**: Computes **Nutri-Score (`A`–`E`)**, **NOVA Group (`1`–`4`)**, sugar/sodium thresholds, allergen tags, and biomarker alerts (e.g., flagging high-sugar items when `HbA1c >= 5.7%`).
+- **1-Click Healthier Swaps**: Links ultra-processed items (e.g., Maggi Noodles, Coca-Cola, Lay's Chips) to healthier catalog alternatives (e.g., Masala Oats, Spiced Buttermilk, Yoga Bar).
 
 ---
 
-## 3. Database Schema
+## 3. PostgreSQL Schema (`src/app/lib/db.js`)
 
-Tables are automatically initialized via `initDb()` in `src/app/actions.js`:
+Tables and HNSW vector indexes are initialized idempotently via `initDb()`:
 
-```sql
--- 1. User Profiles
-CREATE TABLE IF NOT EXISTS profiles (
-    user_id VARCHAR(255) PRIMARY KEY,     -- Clerk User ID
-    name VARCHAR(255),                    -- User display name
-    daily_calorie_target INT,             -- Daily calorie target (e.g. 1800 kcal)
-    current_weight FLOAT,                 -- Current weight in kg/lbs
-    goal_weight FLOAT,                    -- Target weight
-    height FLOAT,                         -- Height in cm
-    activity_level VARCHAR(50),           -- sedentary | light | moderate | active | very-active
-    unit VARCHAR(10)                      -- 'kg' or 'lbs'
-);
+| Table | Purpose | Key Columns |
+| :--- | :--- | :--- |
+| `profiles` | User profile, targets & settings | `user_id` (PK), `daily_calorie_target`, `current_weight`, `goal_weight`, `unit`, `preferences` (`JSONB`) |
+| `meals` | Logged meal breakdowns | `id` (UUID), `user_id`, `data` (`JSONB`), `timestamp` |
+| `weights` | Daily weigh-in history | `id` (UUID), `user_id`, `weight`, `date` |
+| `clinical_food_items` | IFCT 2017 / USDA food catalog | `name`, `category`, `calories_per_100g`, `glycemic_index`, `embedding` (`vector(768)`) |
+| `user_meal_embeddings` | Local 768-dim meal vectors | `meal_id` (PK), `user_id`, `summary_text`, `embedding` (`vector(768)`) |
+| `user_biometric_profiles` | Lab markers for calibration | `user_id` (UNIQUE), `hba1c`, `fasting_glucose_mg_dl`, `ldl_cholesterol_mg_dl`, `blood_pressure_*` |
+| `daily_biometrics` | Daily wearable telemetry | `user_id`, `date`, `active_calories_burned`, `step_count`, `sleep_hours`, `resting_heart_rate` |
 
--- 2. Logged Meals
-CREATE TABLE IF NOT EXISTS meals (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id VARCHAR(255) NOT NULL,        -- Clerk User ID
-    data JSONB NOT NULL,                  -- Nutritional breakdown JSON object
-    timestamp TIMESTAMP DEFAULT NOW()     -- UTC timestamp of the meal
-);
-
--- 3. Weight Tracking
-CREATE TABLE IF NOT EXISTS weights (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    user_id VARCHAR(255) NOT NULL,        -- Clerk User ID
-    weight FLOAT NOT NULL,                -- Weight value
-    date DATE NOT NULL                    -- Local calendar date of weigh-in
-);
-```
-
-### Meal JSONB Schema
-```json
-{
-  "foods": [
-    {
-      "name": "Grilled Chicken Salad",
-      "portion": "1 bowl (approx 300g)",
-      "calories": 380,
-      "protein": 38,
-      "carbs": 12,
-      "fat": 18,
-      "fiber": 4
-    }
-  ],
-  "totalCalories": 380,
-  "totalProtein": 38,
-  "totalCarbs": 12,
-  "totalFat": 18,
-  "totalFiber": 4,
-  "healthScore": 9,
-  "weightLossTip": "Light dressing kept calories minimal.",
-  "healthierAlternative": "Replace croutons with roasted pumpkin seeds."
-}
-```
+> **Local Embeddings (`src/app/lib/ai/embeddings.js`)**: Generates deterministic 768-dimensional L2-normalized vectors locally using FNV-1a hashed word tokens and character trigrams—preserving `pgvector` compatibility with zero external API calls.
 
 ---
 
-## 4. API Routes & Server Actions Catalog
+## 4. API Routes, MCP Server & Server Actions
 
-### A. Route Handlers (`src/app/api/`)
+### Route Handlers (`src/app/api/`)
 
-| Route | Method | Inputs | Description |
-|---|---|---|---|
-| `/api/analyze` | `POST` | `{ images: string[], mimeType: string, description?: string }` | Sends base64 image array to Gemini vision model with structured prompt, parses JSON output, handles 503/429 retryable errors. |
-| `/api/analyze-text` | `POST` | `{ text: string }` | Analyzes manual natural-language meal descriptions (e.g. "2 boiled eggs with 1 slice toast"). |
-| `/api/get-insight` | `POST` | `{ weeklyStats: object[], profile: object }` | Generates personalized weekly coaching summary considering dietary preferences (e.g., Indian vegetarian protein sources). |
+| Route | Method | Auth | Description |
+| :--- | :--- | :--- | :--- |
+| `/api/barcode` | `GET` / `POST` | Optional Clerk | `?code=` exact barcode lookup, `?q=` unified packaged + IFCT autocomplete, `POST` portion rescaling. |
+| `/api/analyze-text` | `POST` | Optional Clerk | Runs `runNutritionPipeline(text, 'text', userId)` for natural-language meals. |
+| `/api/analyze` | `POST` | Optional Clerk | Processes meal photo metadata + user notes through `runNutritionPipeline`. |
+| `/api/get-insight` | `POST` | Public | Runs LangChain `RunnableLambda` coaching engine over 7-day stats & targets. |
+| `/api/mcp` | `POST` / `GET` | **Required** (Clerk or `Bearer MCP_API_KEY`) | JSON-RPC 2.0 MCP server exposing `get_daily_nutrition`, `get_nutrition_trends`, `get_clinical_risk_audit`, and `log_meal_from_external`. |
 
-### B. Server Actions (`src/app/actions.js`)
-
-| Function | Parameters | Returns | Description |
-|---|---|---|---|
-| `initDb()` | None | `{ success: boolean, error?: string }` | Creates database tables if they do not exist. |
-| `getProfile()` | None | `Profile` object or `null` | Fetches authenticated user's profile goals. |
-| `saveProfile(profile)` | `profile` | `{ success: boolean }` | Upserts profile data using Clerk `userId`. |
-| `getAllMeals()` | None | `Meal[]` | Fetches all meals for user ordered by timestamp DESC. |
-| `saveMeal(meal, clientTimestamp)` | `meal: object, clientTimestamp?: string` | `{ success: boolean, id: string, timestamp: string }` | Inserts meal JSONB and associates with user. |
-| `deleteMeal(id)` | `id: string` | `{ success: boolean }` | Deletes a meal by UUID. |
-| `getWeightHistory()` | None | `WeightEntry[]` | Fetches weight progression entries. |
-| `saveWeight(entry)` | `{ weight: number, date?: string, timezoneOffset?: number }` | `{ success: boolean, id: string }` | Saves weight entry with timezone correction. |
-| `deleteWeight(id)` | `id: string` | `{ success: boolean }` | Deletes a weight entry. |
-| `getDashboardStats(offset)`| `timezoneOffset: number` | `{ streak: number, dailyMacros: object, recentMeals: object[] }` | Computes today's macros and user logging streak. |
-| `getWeeklyStats(offset)` | `timezoneOffset: number` | `DayStat[]` | Aggregates daily calories/macros over the last 7 calendar days. |
-
-### C. Client Storage Utilities (`src/app/lib/storage.js`)
-
-| Function | Storage Target | Description |
-|---|---|---|
-| `savePendingUpload(images, mimeType, description)` | IndexedDB (`pendingUploads`) | Queues photos locally when AI API is unavailable. |
-| `getPendingUploads()` | IndexedDB (`pendingUploads`) | Retrieves all offline pending uploads for retry. |
-| `removePendingUpload(id)` | IndexedDB (`pendingUploads`) | Deletes an upload once processed. |
+### Server Actions (`src/app/actions.js`) & Guest Mode (`src/app/lib/guestStore.js`)
+- **Strict Tenant Isolation**: All DB reads/writes require Clerk `userId` and scope queries by `WHERE user_id = $1`.
+- **Dual-Mode Guest CRUD**: When signed out, `actions.js` returns `{ success: true, localOnly: true }` and client pages route reads/writes to `guestStore.js` (`localStorage`), enabling full interactive demos without login.
+- **Timezone Safety (`src/app/lib/dateUtils.js`)**: All daily boundaries, streaks, and weekly buckets use `getLocalDateString()` instead of UTC `.toISOString().split('T')[0]`.
 
 ---
 
-## 5. Directory Structure & Key Files
+## 5. Multi-Theme Design System (`src/app/globals.css` & `ThemeProvider.js`)
 
-```
-c:\Users\Saransh\Projects\Health Monitor\
-├── public/
-│   ├── icons/                 # PWA icons (192x192, 512x512, apple-touch-icon)
-│   └── manifest.json          # PWA web manifest specification
-├── src/
-│   ├── middleware.js          # Clerk route protection middleware
-│   └── app/
-│       ├── layout.js          # Root layout, ClerkProvider, viewport, meta tags
-│       ├── globals.css        # Tailwind v4 import, tokens, animations, glassmorphism
-│       ├── actions.js         # PostgreSQL server actions & database queries
-│       ├── page.js            # Dashboard (CalorieRing, MacroBar, Streak, Quick Scan CTA)
-│       ├── scan/page.js       # Food Scanner (Capture, multi-photo preview, text entry, offline queue)
-│       ├── log/page.js        # Meal History log, 7-day WeeklyChart, AI Insight Coach
-│       ├── profile/page.js    # Profile settings, daily goals, BMR/TDEE, weight tracker
-│       ├── api/
-│       │   ├── analyze/       # Multimodal vision nutrition endpoint
-│       │   ├── analyze-text/  # Text meal description endpoint
-│       │   └── get-insight/   # Weekly nutrition coaching endpoint
-│       ├── components/
-│       │   ├── BottomNav.js   # Mobile navigation bar with safe-area padding
-│       │   ├── DesktopSidebar.js # Desktop navigation sidebar
-│       │   ├── CalorieRing.js # SVG circular progress ring
-│       │   ├── MacroBar.js    # Linear macro progress bar (Protein, Carbs, Fat, Fiber)
-│       │   ├── NutritionCard.js # Card displaying meal breakdown, health score & tips
-│       │   ├── WeeklyChart.js # 7-day bar chart of calorie intake
-│       │   └── AIInsight.js   # Generative weekly coach widget
-│       └── lib/
-│           └── storage.js     # IndexedDB client queue helper
-```
-
----
-
-## 6. Security, Authentication & Environment Variables
-
-### Authentication
-Handled via `@clerk/nextjs`.
-* Unauthenticated requests to protected routes are redirected by `src/middleware.js`.
-* Public routes: `/sign-in(.*)`, `/sign-up(.*)`, `/api/analyze(.*)`, `/manifest(.*)`.
-* Server actions authenticate users securely using `const { userId } = await auth();`.
-
-### Required Environment Variables (`.env.local`)
-```env
-NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
-CLERK_SECRET_KEY=sk_test_...
-DATABASE_URL=postgresql://user:password@host/dbname?sslmode=require
-GOOGLE_API_KEY=AIzaSy...
-```
-
----
-
-## 7. Apple Design System & Theme Engine (Light & Dark Mode)
-
-NutriSnap implements Apple's Human Interface Guidelines (HIG) with seamless Light and Dark mode support:
-
-### Theme Architecture
-* **`ThemeProvider.js`**: Context provider managing theme state (`'system' | 'light' | 'dark'`). It persists choices to `localStorage('nutrisnap-theme')` and actively listens to OS `window.matchMedia('(prefers-color-scheme: dark)')` events.
-* **Anti-Flicker Script**: An inline script in `src/app/layout.js` `<head>` executes prior to React hydration to prevent flash of unstyled theme on page load.
-* **`ThemeToggle.js`**: Haptic-enabled toggle button located in the dashboard, header, and sidebar allowing one-tap switching between modes.
-
-### Theme Tokens
-| Token | Light Mode (`:root`) | Dark Mode (`.dark`) |
-|---|---|---|
-| Background Canvas | `#f2f2f7` (iOS Grouped Bg) | `#000000` (True OLED Black) |
-| Elevated Cards | `rgba(255, 255, 255, 0.85)` + 25px blur | `rgba(28, 28, 30, 0.65)` + 28px blur |
-| Card Border | `1px solid rgba(0, 0, 0, 0.08)` | `1px solid rgba(255, 255, 255, 0.08)` |
-| Primary Text | `#1c1c1e` (Apple Deep Gray) | `#ffffff` (Pure White) |
-| Secondary Text | `#636366` | `#8e8e93` |
-| Floating Nav Bar | `rgba(255, 255, 255, 0.88)` + shadow | `rgba(28, 28, 30, 0.85)` + shadow |
-| Activity Move Ring | `#fa114f` (Move Coral) | `#fa114f` (Move Coral) |
-| Activity Exercise Ring | `#30d158` (Exercise Green) | `#99e836` (Electric Lime) |
-| Activity Stand Ring | `#007aff` (Apple Blue) | `#00d2ff` (Cyan Glow) |
-
+Supports **6 production themes** (`ai-nebula` default, `midnight-mint`, `clinical-light`, `aurora`, `forest-wellness`, `warm-minimal`) plus OS `system` sync, with a pre-hydration inline `<head>` script in `src/app/layout.js` to prevent theme flicker.

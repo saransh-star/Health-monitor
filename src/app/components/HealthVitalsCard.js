@@ -21,7 +21,7 @@ export default function HealthVitalsCard({
     targetCalories = 1800,
 }) {
     // Client-side hydration tracking (persistent in localStorage)
-    const [waterIntake, setWaterIntake] = useState(1250); // Default reasonable hydration
+    const [waterIntake, setWaterIntake] = useState(0);
     const waterGoal = 2500; // ml
 
     useEffect(() => {

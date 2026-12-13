@@ -1,8 +1,11 @@
 'use client';
 
 import { useState, useRef, useCallback, useEffect } from 'react';
-import { savePendingUpload, getPendingUploads, removePendingUpload } from '../lib/storage';
+import { savePendingUpload, getPendingUploads } from '../lib/storage';
 import { saveMeal } from '../actions';
+import { getLocalDateTimeInputValue } from '../lib/dateUtils';
+import { addGuestMeal } from '../lib/guestStore';
+import { useUser } from '@clerk/nextjs';
 import Image from 'next/image';
 import NutritionCard from '../components/NutritionCard';
 import ThemeSwitcher from '../components/ThemeSwitcher';
@@ -18,9 +21,11 @@ import {
     LuCircleAlert,
     LuClock,
     LuChevronLeft,
-    LuSun,
     LuZap,
-    LuLayers,
+    LuScanBarcode,
+    LuSearch,
+    LuShieldAlert,
+    LuArrowRightLeft,
 } from 'react-icons/lu';
 
 // Curated demo meals for rapid testing and demonstrations
@@ -74,15 +79,45 @@ const DEMO_MEALS = {
     },
 };
 
+const QUICK_BARCODES = [
+    { barcode: '8901262150019', label: 'Amul Paneer', score: 'B' },
+    { barcode: '8901058851458', label: 'Maggi Noodles', score: 'D' },
+    { barcode: '8908005471015', label: 'Greek Yogurt', score: 'A' },
+    { barcode: '8901764012273', label: 'Coca-Cola', score: 'E' },
+    { barcode: '8906090570015', label: 'Pintola PB', score: 'A' },
+    { barcode: '8908007173016', label: 'Yoga Bar 20g', score: 'B' },
+];
+
+const QUICK_IFCT_MEALS = [
+    '2 whole wheat rotis, 1 katori dal tadka',
+    '100g paneer tikka, 1 cup brown rice',
+    '1 bowl poha, 1 cup curd',
+    '2 idlis, 1 bowl sambar',
+];
+
+const NUTRI_SCORE_COLORS = {
+    A: 'bg-emerald-500 text-white',
+    B: 'bg-lime-500 text-black',
+    C: 'bg-amber-400 text-black',
+    D: 'bg-orange-500 text-white',
+    E: 'bg-red-500 text-white',
+};
+
 export default function ScanPage() {
+    const { isSignedIn } = useUser();
     const [images, setImages] = useState([]);
     const [previews, setPreviews] = useState([]);
     const [analyzing, setAnalyzing] = useState(false);
     const [result, setResult] = useState(null);
     const [error, setError] = useState(null);
     const [saved, setSaved] = useState(false);
-    const [inputMode, setInputMode] = useState('image'); // 'image' | 'text' | 'demo'
+    const [inputMode, setInputMode] = useState('barcode'); // 'barcode' | 'text' | 'image' | 'demo'
     const [textInput, setTextInput] = useState('');
+    const [textSuggestions, setTextSuggestions] = useState([]);
+    const [barcodeInput, setBarcodeInput] = useState('');
+    const [barcodeSuggestions, setBarcodeSuggestions] = useState([]);
+    const [barcodeDetectorSupported, setBarcodeDetectorSupported] = useState(false);
+    const [customGrams, setCustomGrams] = useState('');
     const [imageDescription, setImageDescription] = useState('');
     const [refinementText, setRefinementText] = useState('');
     const [refining, setRefining] = useState(false);
@@ -100,11 +135,7 @@ export default function ScanPage() {
     const nativeCameraRef = useRef(null);
     const [pendingUploads, setPendingUploads] = useState([]);
 
-    const getLocalISOString = () => {
-        const d = new Date();
-        d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-        return d.toISOString().slice(0, 16);
-    };
+    const getLocalISOString = () => getLocalDateTimeInputValue(new Date());
     const [mealTime, setMealTime] = useState(getLocalISOString());
 
     const triggerHaptic = (pattern = 10) => {
@@ -150,6 +181,13 @@ export default function ScanPage() {
         }
     }, [isCameraActive, attachStreamToVideo]);
 
+    // Check browser BarcodeDetector support on mount
+    useEffect(() => {
+        if (typeof window !== 'undefined' && 'BarcodeDetector' in window) {
+            setBarcodeDetectorSupported(true);
+        }
+    }, []);
+
     // Check query params for demo triggers
     useEffect(() => {
         if (typeof window !== 'undefined') {
@@ -160,9 +198,10 @@ export default function ScanPage() {
             if (demoKey && DEMO_MEALS[demoKey]) {
                 setResult(DEMO_MEALS[demoKey]);
                 setInputMode('demo');
+            } else if (mode === 'barcode') {
+                setInputMode('barcode');
             } else if (mode === 'camera') {
                 setInputMode('image');
-                startCamera();
             } else if (mode === 'upload') {
                 setInputMode('image');
                 if (fileInputRef.current) {
@@ -466,6 +505,111 @@ export default function ScanPage() {
         triggerHaptic(8);
     };
 
+    const lookupBarcodeCode = useCallback(async (rawCode, grams = null) => {
+        const clean = String(rawCode || '').trim();
+        if (!clean) return;
+
+        setAnalyzing(true);
+        setError(null);
+        setSaved(false);
+        triggerHaptic(12);
+
+        try {
+            const qs = grams ? `?code=${encodeURIComponent(clean)}&grams=${encodeURIComponent(grams)}` : `?code=${encodeURIComponent(clean)}`;
+            const res = await fetch(`/api/barcode${qs}`);
+            const data = await res.json();
+            if (!res.ok || !data.found) {
+                throw new Error(data.error || `Barcode "${clean}" not found in offline catalog.`);
+            }
+            setResult({ ...data.meal, isDemo: false });
+            setCustomGrams(String(data.meal.packagedMeta?.currentGrams || ''));
+            setBarcodeSuggestions([]);
+            triggerHaptic([20, 40]);
+        } catch (err) {
+            setError(err.message);
+        } finally {
+            setAnalyzing(false);
+        }
+    }, []);
+
+    // Live BarcodeDetector loop when camera is active in barcode mode
+    useEffect(() => {
+        if (!isCameraActive || inputMode !== 'barcode' || !barcodeDetectorSupported) return;
+
+        let cancelled = false;
+        let detector = null;
+        try {
+            detector = new window.BarcodeDetector({
+                formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'qr_code'],
+            });
+        } catch {
+            return;
+        }
+
+        const interval = setInterval(async () => {
+            if (cancelled || !videoRef.current || videoRef.current.readyState < 2) return;
+            try {
+                const codes = await detector.detect(videoRef.current);
+                if (codes && codes.length > 0 && codes[0].rawValue) {
+                    cancelled = true;
+                    const detectedCode = codes[0].rawValue;
+                    setBarcodeInput(detectedCode);
+                    triggerHaptic([20, 40]);
+                    stopCamera();
+                    lookupBarcodeCode(detectedCode);
+                }
+            } catch {
+                // Ignore transient frame decode errors
+            }
+        }, 250);
+
+        return () => {
+            cancelled = true;
+            clearInterval(interval);
+        };
+    }, [isCameraActive, inputMode, barcodeDetectorSupported, lookupBarcodeCode]);
+
+    // Debounced autocomplete for barcode/product search
+    useEffect(() => {
+        if (inputMode !== 'barcode' || !barcodeInput.trim() || result) {
+            setBarcodeSuggestions([]);
+            return;
+        }
+        const timer = setTimeout(async () => {
+            try {
+                const res = await fetch(`/api/barcode?q=${encodeURIComponent(barcodeInput.trim())}`);
+                const data = await res.json();
+                setBarcodeSuggestions((data.results || []).filter((r) => r.type === 'packaged'));
+            } catch {
+                setBarcodeSuggestions([]);
+            }
+        }, 200);
+        return () => clearTimeout(timer);
+    }, [barcodeInput, inputMode, result]);
+
+    // Debounced autocomplete for Describe Meal (text) mode
+    useEffect(() => {
+        if (inputMode !== 'text' || !textInput.trim() || result) {
+            setTextSuggestions([]);
+            return;
+        }
+        const lastSegment = textInput.split(/[,+;\n]/).pop()?.trim() || '';
+        if (lastSegment.length < 2) {
+            setTextSuggestions([]);
+            return;
+        }
+        const timer = setTimeout(async () => {
+            try {
+                const res = await fetch(`/api/barcode?q=${encodeURIComponent(lastSegment)}`);
+                const data = await res.json();
+                setTextSuggestions((data.results || []).slice(0, 5));
+            } catch {
+                setTextSuggestions([]);
+            }
+        }, 200);
+        return () => clearTimeout(timer);
+    }, [textInput, inputMode, result]);
+
     const analyzeFood = async () => {
         if (!images || images.length === 0) return;
         setAnalyzing(true);
@@ -554,9 +698,17 @@ Refinement note: ${refinementText}`;
 
     const logMeal = async () => {
         if (!result) return;
+        setError(null);
         triggerHaptic([15, 30]);
         const isoTimestamp = new Date(mealTime).toISOString();
-        await saveMeal(result, isoTimestamp);
+        const res = await saveMeal(result, isoTimestamp);
+        if (!res?.success) {
+            setError(res?.error || 'Failed to save meal to diary.');
+            return;
+        }
+        if (res?.localOnly || !isSignedIn) {
+            addGuestMeal(result, isoTimestamp);
+        }
         setSaved(true);
     };
 
@@ -568,6 +720,8 @@ Refinement note: ${refinementText}`;
         setError(null);
         setSaved(false);
         setTextInput('');
+        setBarcodeInput('');
+        setCustomGrams('');
         setImageDescription('');
         setRefinementText('');
         setMealTime(getLocalISOString());
@@ -580,14 +734,14 @@ Refinement note: ${refinementText}`;
                 <div>
                     <div className="flex items-center gap-2">
                         <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                            AI Food Scanner
+                            Meal Scanner
                         </h1>
                         <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/20">
-                            Gemini AI
+                            LangGraph
                         </span>
                     </div>
                     <p className="hidden sm:block text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-                        Discover calories, macronutrients, and healthy swaps with Google Gemini AI.
+                        Deterministic IFCT 2017 & USDA macro verification with Atwater physics guardrails.
                     </p>
                 </div>
 
@@ -633,21 +787,27 @@ Refinement note: ${refinementText}`;
 
             {/* Segmented Mode Selector */}
             {!result && !isCameraActive && (
-                <div className="nutri-segmented">
+                <div className="nutri-segmented overflow-x-auto">
                     <button
                         type="button"
-                        onClick={() => setInputMode('image')}
-                        className={`flex-1 nutri-segmented-item flex items-center justify-center gap-2 ${
-                            inputMode === 'image' ? 'nutri-segmented-item-active' : ''
+                        onClick={() => {
+                            setInputMode('barcode');
+                            setError(null);
+                        }}
+                        className={`flex-1 nutri-segmented-item flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                            inputMode === 'barcode' ? 'nutri-segmented-item-active' : ''
                         }`}
                     >
-                        <LuCamera className="text-sm" />
-                        <span>Camera & Photo</span>
+                        <LuScanBarcode className="text-sm" />
+                        <span>Barcode</span>
                     </button>
                     <button
                         type="button"
-                        onClick={() => setInputMode('text')}
-                        className={`flex-1 nutri-segmented-item flex items-center justify-center gap-2 ${
+                        onClick={() => {
+                            setInputMode('text');
+                            setError(null);
+                        }}
+                        className={`flex-1 nutri-segmented-item flex items-center justify-center gap-1.5 whitespace-nowrap ${
                             inputMode === 'text' ? 'nutri-segmented-item-active' : ''
                         }`}
                     >
@@ -656,8 +816,24 @@ Refinement note: ${refinementText}`;
                     </button>
                     <button
                         type="button"
-                        onClick={() => setInputMode('demo')}
-                        className={`flex-1 nutri-segmented-item flex items-center justify-center gap-2 ${
+                        onClick={() => {
+                            setInputMode('image');
+                            setError(null);
+                        }}
+                        className={`flex-1 nutri-segmented-item flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                            inputMode === 'image' ? 'nutri-segmented-item-active' : ''
+                        }`}
+                    >
+                        <LuCamera className="text-sm" />
+                        <span>Photo + Notes</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setInputMode('demo');
+                            setError(null);
+                        }}
+                        className={`flex-1 nutri-segmented-item flex items-center justify-center gap-1.5 whitespace-nowrap ${
                             inputMode === 'demo' ? 'nutri-segmented-item-active' : ''
                         }`}
                     >
@@ -667,8 +843,16 @@ Refinement note: ${refinementText}`;
                 </div>
             )}
 
-            {/* LIVE CAMERA VIEWFINDER */}
-            {inputMode === 'image' && isCameraActive && (
+            {/* Global Error Banner */}
+            {error && (
+                <div className="p-3.5 rounded-xl border border-red-500/30 bg-red-500/10 text-xs text-red-400 flex items-center gap-2 animate-fade-in">
+                    <LuCircleAlert className="text-base shrink-0" />
+                    <span>{error}</span>
+                </div>
+            )}
+
+            {/* LIVE CAMERA VIEWFINDER (Image or Barcode Mode) */}
+            {(inputMode === 'image' || inputMode === 'barcode') && isCameraActive && (
                 <div className="relative rounded-3xl overflow-hidden bg-black aspect-[4/5] sm:aspect-[16/10] w-full border border-[var(--border-color)] shadow-2xl animate-fade-in">
                     <video
                         ref={(el) => {
@@ -694,6 +878,13 @@ Refinement note: ${refinementText}`;
                         <div className="w-16 h-16 border-t-2 border-r-2 border-[var(--accent-primary)] absolute top-0 right-0 rounded-tr-lg" />
                         <div className="w-16 h-16 border-b-2 border-l-2 border-[var(--accent-primary)] absolute bottom-0 left-0 rounded-bl-lg" />
                         <div className="w-16 h-16 border-b-2 border-r-2 border-[var(--accent-primary)] absolute bottom-0 right-0 rounded-br-lg" />
+                        {inputMode === 'barcode' && (
+                            <span className="px-3 py-1 rounded-full bg-black/60 text-white text-xs font-medium backdrop-blur-md">
+                                {barcodeDetectorSupported
+                                    ? 'Align EAN-13 / UPC barcode inside frame...'
+                                    : 'Live BarcodeDetector unavailable — enter code manually'}
+                            </span>
+                        )}
                     </div>
 
                     {/* Top Camera Controls */}
@@ -743,6 +934,112 @@ Refinement note: ${refinementText}`;
                         >
                             <div className="w-14 h-14 rounded-full bg-white group-hover:scale-95 transition-transform" />
                         </button>
+                    </div>
+                </div>
+            )}
+
+            {/* BARCODE MODE (OFFLINE CATALOG + LIVE SCANNER) */}
+            {inputMode === 'barcode' && !isCameraActive && !result && (
+                <div className="nutri-card p-6 space-y-5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                                <LuScanBarcode className="text-[var(--accent-primary)] text-lg" />
+                                <span>Packaged Food &amp; Barcode Scanner</span>
+                            </h2>
+                            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                                Scan an EAN-13/UPC barcode or search our offline FSSAI label catalog for Nutri-Score, NOVA, and healthier swaps.
+                            </p>
+                        </div>
+
+                        <button
+                            type="button"
+                            onClick={() => startCamera()}
+                            className="px-4 py-2 rounded-xl bg-[var(--accent-primary)] text-white text-xs font-semibold flex items-center justify-center gap-2 hover:opacity-95 transition-opacity nutri-press shrink-0"
+                        >
+                            <LuCamera className="text-sm" />
+                            <span>{barcodeDetectorSupported ? 'Scan with Camera' : 'Open Camera'}</span>
+                        </button>
+                    </div>
+
+                    {/* Barcode / Product Search Input */}
+                    <div className="relative">
+                        <div className="flex gap-2">
+                            <div className="relative flex-1">
+                                <LuSearch className="absolute left-3.5 top-3 text-sm text-[var(--text-muted)]" />
+                                <input
+                                    type="text"
+                                    value={barcodeInput}
+                                    onChange={(e) => setBarcodeInput(e.target.value)}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                            e.preventDefault();
+                                            lookupBarcodeCode(barcodeInput);
+                                        }
+                                    }}
+                                    placeholder="Enter barcode (e.g. 8901058851458) or search product name (e.g. Paneer, Oats, Maggi)..."
+                                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => lookupBarcodeCode(barcodeInput)}
+                                disabled={analyzing || !barcodeInput.trim()}
+                                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-white text-xs font-semibold shadow-sm hover:opacity-95 disabled:opacity-40 transition-opacity nutri-press"
+                            >
+                                {analyzing ? 'Checking...' : 'Lookup'}
+                            </button>
+                        </div>
+
+                        {/* Live Offline Catalog Autocomplete */}
+                        {barcodeSuggestions.length > 0 && (
+                            <div className="mt-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card-elevated)] divide-y divide-[var(--border-color)] overflow-hidden">
+                                {barcodeSuggestions.map((item) => (
+                                    <button
+                                        key={item.barcode}
+                                        type="button"
+                                        onClick={() => {
+                                            setBarcodeInput(item.barcode);
+                                            lookupBarcodeCode(item.barcode);
+                                        }}
+                                        className="w-full px-3.5 py-2.5 text-left hover:bg-[var(--bg-card)] flex items-center justify-between gap-2 transition-colors"
+                                    >
+                                        <div className="min-w-0">
+                                            <p className="text-xs font-semibold text-[var(--text-primary)] truncate">{item.name}</p>
+                                            <p className="text-[11px] text-[var(--text-secondary)] truncate">{item.subtitle}</p>
+                                        </div>
+                                        <span className="text-[11px] font-mono text-[var(--accent-primary)] shrink-0">
+                                            {item.barcode}
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Quick-Test Barcode Chips */}
+                    <div className="space-y-2 pt-1">
+                        <span className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block">
+                            Quick-Test Packaged Barcodes
+                        </span>
+                        <div className="flex flex-wrap gap-2">
+                            {QUICK_BARCODES.map((qb) => (
+                                <button
+                                    key={qb.barcode}
+                                    type="button"
+                                    onClick={() => {
+                                        setBarcodeInput(qb.barcode);
+                                        lookupBarcodeCode(qb.barcode);
+                                    }}
+                                    className="px-3 py-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] hover:border-[var(--accent-primary)] text-xs text-[var(--text-primary)] flex items-center gap-2 transition-colors nutri-press"
+                                >
+                                    <span className="font-medium">{qb.label}</span>
+                                    <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${NUTRI_SCORE_COLORS[qb.score] || 'bg-slate-600 text-white'}`}>
+                                        {qb.score}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
                     </div>
                 </div>
             )}
@@ -807,7 +1104,7 @@ Refinement note: ${refinementText}`;
                                         </span>
                                     </div>
                                     <p className="text-xs text-[var(--text-secondary)] mt-1">
-                                        Snap high-res photo using your phone's native camera app.
+                                        Snap high-res photo using your phone&apos;s native camera app.
                                     </p>
                                 </div>
                             </button>
@@ -831,23 +1128,6 @@ Refinement note: ${refinementText}`;
                             </div>
 
                             {/* Native camera capture file input for Samsung / Mobile devices */}
-                            <input
-                                ref={nativeCameraRef}
-                                type="file"
-                                accept="image/*"
-                                capture="environment"
-                                onChange={handleFileSelect}
-                                className="hidden"
-                            />
-                            {/* Standard file picker input */}
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept="image/*"
-                                multiple
-                                onChange={handleFileSelect}
-                                className="hidden"
-                            />
                         </div>
                     ) : (
                         /* Previews Carousel & Analysis Trigger */
@@ -863,14 +1143,6 @@ Refinement note: ${refinementText}`;
                                 >
                                     <LuUpload className="text-xs" /> Add more
                                 </button>
-                                <input
-                                    ref={fileInputRef}
-                                    type="file"
-                                    accept="image/*"
-                                    multiple
-                                    onChange={handleFileSelect}
-                                    className="hidden"
-                                />
                             </div>
 
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -919,12 +1191,12 @@ Refinement note: ${refinementText}`;
                                 {analyzing ? (
                                     <>
                                         <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                        <span>Gemini AI is analyzing ingredients & portions...</span>
+                                        <span>LangGraph is verifying ingredients & portions...</span>
                                     </>
                                 ) : (
                                     <>
                                         <LuSparkles className="text-base" />
-                                        <span>Analyze with Gemini Vision</span>
+                                        <span>Analyze with LangGraph</span>
                                     </>
                                 )}
                             </button>
@@ -941,7 +1213,7 @@ Refinement note: ${refinementText}`;
                             Describe Your Meal
                         </h2>
                         <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                            Type what you ate in natural language. Gemini AI will estimate portions and nutrition.
+                            Type what you ate in natural language. LangGraph will decompose items, ground against IFCT 2017, and verify Atwater math.
                         </p>
                     </div>
 
@@ -949,9 +1221,45 @@ Refinement note: ${refinementText}`;
                         rows={4}
                         value={textInput}
                         onChange={(e) => setTextInput(e.target.value)}
-                        placeholder="e.g. 2 scrambled eggs with 1 slice whole wheat sourdough, half an avocado, and a black coffee."
+                        placeholder="e.g. 2 whole wheat rotis, 1 katori dal tadka, 100g paneer tikka"
                         className="w-full p-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] resize-none"
                     />
+
+                    {/* Local IFCT + Catalog Autocomplete Suggestions */}
+                    {textSuggestions.length > 0 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[10px] font-semibold text-[var(--text-muted)] uppercase">Matches:</span>
+                            {textSuggestions.map((s, idx) => (
+                                <button
+                                    key={idx}
+                                    type="button"
+                                    onClick={() => {
+                                        const parts = textInput.split(/([,+;\n])/);
+                                        parts[parts.length - 1] = ` ${s.name}`;
+                                        setTextInput(parts.join('').trim());
+                                        setTextSuggestions([]);
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-app)] hover:border-[var(--accent-primary)] text-[11px] text-[var(--text-primary)] transition-colors"
+                                >
+                                    + {s.name} ({s.caloriesPer100g} kcal/100g)
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
+                    {/* Quick-Insert IFCT Meal Chips */}
+                    <div className="flex flex-wrap gap-1.5">
+                        {QUICK_IFCT_MEALS.map((sample) => (
+                            <button
+                                key={sample}
+                                type="button"
+                                onClick={() => setTextInput(sample)}
+                                className="px-2.5 py-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-card-elevated)] hover:border-[var(--accent-primary)] text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                            >
+                                {sample}
+                            </button>
+                        ))}
+                    </div>
 
                     <button
                         type="button"
@@ -1032,7 +1340,7 @@ Refinement note: ${refinementText}`;
                             </div>
                             <div>
                                 <h3 className="font-bold text-sm text-[var(--text-primary)]">
-                                    {result.isDemo ? 'Demonstration Meal Analysis' : 'Gemini AI Vision Analysis Complete'}
+                                    {result.isDemo ? 'Demonstration Meal Analysis' : 'LangGraph Clinical Verification Complete'}
                                 </h3>
                                 <p className="text-xs text-[var(--text-secondary)]">
                                     Review portions and tap &quot;Log This Meal&quot; to save directly into your diary.
@@ -1051,6 +1359,122 @@ Refinement note: ${refinementText}`;
                             />
                         </div>
                     </div>
+
+                    {/* Packaged Product Clinical Banner (Nutri-Score, NOVA, Sugar/Sodium, Swap) */}
+                    {result.packagedMeta && (
+                        <div className="nutri-card p-5 space-y-4 border-l-4 border-l-[var(--accent-primary)]">
+                            <div className="flex flex-wrap items-center justify-between gap-3">
+                                <div className="space-y-1">
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                        <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-[var(--bg-app)] border border-[var(--border-color)] text-[var(--text-secondary)] font-mono">
+                                            {result.packagedMeta.barcode}
+                                        </span>
+                                        <span className="text-xs font-semibold text-[var(--accent-primary)]">
+                                            {result.packagedMeta.brand} • {result.packagedMeta.category}
+                                        </span>
+                                    </div>
+                                    <p className="text-[11px] text-[var(--text-secondary)]">
+                                        Ingredients: {result.packagedMeta.ingredientsSummary}
+                                    </p>
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0">
+                                    <span className={`px-2.5 py-1 rounded-lg text-xs font-extrabold ${NUTRI_SCORE_COLORS[result.packagedMeta.nutriScore] || 'bg-slate-600 text-white'}`}>
+                                        Nutri-Score {result.packagedMeta.nutriScore}
+                                    </span>
+                                    <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[var(--bg-card-elevated)] border border-[var(--border-color)] text-[var(--text-primary)]">
+                                        NOVA {result.packagedMeta.novaGroup}
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* Sugar, Sodium, Allergens & Serving Size Rescaler */}
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-[var(--border-color)] text-xs">
+                                <div className="p-2.5 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] flex items-center justify-between">
+                                    <span className="text-[var(--text-secondary)]">Total Sugar</span>
+                                    <span className="font-bold text-[var(--text-primary)] tabular-nums">{result.packagedMeta.sugarGrams} g</span>
+                                </div>
+                                <div className="p-2.5 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] flex items-center justify-between">
+                                    <span className="text-[var(--text-secondary)]">Sodium</span>
+                                    <span className="font-bold text-[var(--text-primary)] tabular-nums">{result.packagedMeta.sodiumMg} mg</span>
+                                </div>
+                                <div className="p-2.5 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] flex items-center justify-between gap-2">
+                                    <span className="text-[var(--text-secondary)] shrink-0">Portion (g)</span>
+                                    <div className="flex items-center gap-1">
+                                        <input
+                                            type="number"
+                                            min={1}
+                                            value={customGrams}
+                                            onChange={(e) => setCustomGrams(e.target.value)}
+                                            className="w-16 px-2 py-0.5 rounded border border-[var(--border-color)] bg-[var(--bg-card)] text-right font-bold text-[var(--text-primary)] tabular-nums"
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => lookupBarcodeCode(result.packagedMeta.barcode, parseFloat(customGrams))}
+                                            className="px-2 py-0.5 rounded bg-[var(--accent-primary)] text-white text-[10px] font-semibold"
+                                        >
+                                            Apply
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Clinical Flags & Allergens */}
+                            {(result.packagedMeta.flags?.length > 0 || result.packagedMeta.allergens?.length > 0) && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {result.packagedMeta.flags?.map((flag, fIdx) => (
+                                        <span
+                                            key={fIdx}
+                                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                                                flag.severity === 'high'
+                                                    ? 'bg-red-500/15 text-red-400 border-red-500/30'
+                                                    : 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+                                            }`}
+                                        >
+                                            <LuShieldAlert className="text-xs" />
+                                            {flag.label}
+                                        </span>
+                                    ))}
+                                    {result.packagedMeta.allergens?.map((allergen, aIdx) => (
+                                        <span
+                                            key={aIdx}
+                                            className="px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--bg-card-elevated)] border border-[var(--border-color)] text-[var(--text-secondary)]"
+                                        >
+                                            Allergen: {allergen}
+                                        </span>
+                                    ))}
+                                </div>
+                            )}
+
+                            {/* 1-Click Healthier Swap */}
+                            {result.packagedMeta.healthierSwap && (
+                                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                    <div className="text-xs">
+                                        <span className="font-bold text-emerald-400 block">
+                                            Healthier Offline Swap (Nutri-Score {result.packagedMeta.healthierSwap.nutriScore})
+                                        </span>
+                                        <span className="text-[var(--text-primary)] font-medium">
+                                            {result.packagedMeta.healthierSwap.name}
+                                        </span>
+                                        <span className="text-[var(--text-secondary)]">
+                                            {' '}• {result.packagedMeta.healthierSwap.caloriesPer100g} kcal/100g, {result.packagedMeta.healthierSwap.proteinPer100g}g protein/100g
+                                        </span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setBarcodeInput(result.packagedMeta.healthierSwap.barcode);
+                                            lookupBarcodeCode(result.packagedMeta.healthierSwap.barcode);
+                                        }}
+                                        className="px-3.5 py-2 rounded-xl bg-emerald-500 text-black font-bold text-xs inline-flex items-center justify-center gap-1.5 hover:bg-emerald-400 transition-colors nutri-press shrink-0"
+                                    >
+                                        <LuArrowRightLeft className="text-xs" />
+                                        <span>Switch to Swap</span>
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    )}
 
                     {/* Nutrition Card with full editability */}
                     <NutritionCard
@@ -1120,6 +1544,23 @@ Refinement note: ${refinementText}`;
                     </div>
                 </div>
             )}
+            {/* Hidden file inputs kept mounted across all states */}
+            <input
+                ref={nativeCameraRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={handleFileSelect}
+                className="hidden"
+            />
+            <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleFileSelect}
+                className="hidden"
+            />
         </div>
     );
 }

@@ -12,6 +12,7 @@ import {
     LuClock,
     LuChevronDown,
     LuChevronUp,
+    LuShieldCheck,
 } from 'react-icons/lu';
 
 export default function NutritionCard({
@@ -21,7 +22,6 @@ export default function NutritionCard({
     isEditable = false,
     onMealChange = null,
 }) {
-    const [editingIndex, setEditingIndex] = useState(null);
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [expanded, setExpanded] = useState(isEditable);
 
@@ -82,7 +82,6 @@ export default function NutritionCard({
         if (!onMealChange || !meal.foods) return;
         const updatedFoods = meal.foods.filter((_, i) => i !== index);
         recalculateTotals(updatedFoods);
-        setEditingIndex(null);
     };
 
     const recalculateTotals = (updatedFoods) => {
@@ -112,10 +111,21 @@ export default function NutritionCard({
             {/* Header: Period tag, Food titles, Health score */}
             <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1 min-w-0">
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/20">
                             {mealPeriod}
                         </span>
+                        {meal.groundedSources && meal.groundedSources.length > 0 && (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 flex items-center gap-1" title="Anchored against verified clinical benchmark database (IFCT / USDA)">
+                                <LuCheck className="text-[10px]" />
+                                <span>Clinical Verified</span>
+                            </span>
+                        )}
+                        {typeof meal.similarity === 'number' && (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-400 border border-purple-500/20">
+                                {Math.round(meal.similarity * 100)}% Semantic Match
+                            </span>
+                        )}
                         <div className="flex items-center gap-1 text-[11px] text-[var(--text-secondary)]">
                             <LuClock className="text-xs" />
                             <span>{formattedTime}</span>
@@ -214,7 +224,7 @@ export default function NutritionCard({
                     >
                         <span className="font-medium inline-flex items-center gap-1.5">
                             <LuSparkles className="text-[var(--accent-primary)] text-xs" />
-                            {expanded ? 'Hide Details & AI Tips' : `View Ingredients & AI Tips (${meal.foods?.length || 0} items)`}
+                            {expanded ? 'Hide Details & Clinical Tips' : `View Ingredients & Clinical Tips (${meal.foods?.length || 0} items)`}
                         </span>
                         {expanded ? <LuChevronUp className="text-xs" /> : <LuChevronDown className="text-xs" />}
                     </button>
@@ -277,6 +287,69 @@ export default function NutritionCard({
                                     </div>
                                 ))}
                             </div>
+                        </div>
+                    )}
+
+                    {/* Phase 2: LangGraph Clinical Audit & Grounding Telemetry */}
+                    {((meal.auditTrail) || (meal.groundedSources && meal.groundedSources.length > 0)) && (
+                        <div className="p-3 rounded-xl border border-emerald-500/20 bg-emerald-500/5 space-y-2 text-xs">
+                            <div className="flex items-center justify-between">
+                                <span className="font-semibold text-emerald-400 flex items-center gap-1.5">
+                                    <LuShieldCheck className="text-sm" />
+                                    <span>Clinical Verification & Audit Trail</span>
+                                </span>
+                                {meal.auditTrail?.confidenceScore && (
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                        {meal.auditTrail.confidenceScore}% Verified
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] text-[var(--text-secondary)] pt-1 border-t border-emerald-500/10">
+                                <div className="flex items-center gap-1.5">
+                                    <LuCheck className="text-emerald-400 text-xs shrink-0" />
+                                    <span>Atwater Formula (4P+4C+9F) Math Checked</span>
+                                </div>
+                                <div className="flex items-center gap-1.5">
+                                    <LuCheck className="text-emerald-400 text-xs shrink-0" />
+                                    <span>Physical Density Validated (&lt;9 kcal/g)</span>
+                                </div>
+                            </div>
+
+                            {/* Calibration notifications if any self-correction occurred */}
+                            {meal.auditTrail?.calibrationLogs && meal.auditTrail.calibrationLogs.length > 0 && (
+                                <div className="pt-1.5 border-t border-emerald-500/10 space-y-1">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400 block">
+                                        Auto-Calibrated to IFCT Standards:
+                                    </span>
+                                    {meal.auditTrail.calibrationLogs.map((log, lIdx) => (
+                                        <p key={lIdx} className="text-[11px] text-[var(--text-secondary)] pl-2 border-l border-amber-400/40">
+                                            {log}
+                                        </p>
+                                    ))}
+                                </div>
+                            )}
+
+                            {/* Grounded Benchmark Citations */}
+                            {meal.groundedSources && meal.groundedSources.length > 0 && (
+                                <div className="pt-1.5 border-t border-emerald-500/10">
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400/80 block mb-1">
+                                        Laboratory Benchmarks Grounded:
+                                    </span>
+                                    <div className="space-y-1">
+                                        {meal.groundedSources.map((source, sIdx) => (
+                                            <div key={sIdx} className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                                                <span className="truncate pr-2 font-medium text-[var(--text-primary)]">
+                                                    {source.name}
+                                                </span>
+                                                <span className="shrink-0 text-[10px] px-1.5 py-0.5 rounded bg-[var(--bg-app)] border border-[var(--border-color)]">
+                                                    {source.source} ({source.caloriesPer100g} kcal/100g)
+                                                </span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
                         </div>
                     )}
 

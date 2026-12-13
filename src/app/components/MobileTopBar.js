@@ -21,7 +21,7 @@ export default function MobileTopBar() {
                         NutriSnap
                     </span>
                     <span className="text-[9px] text-[var(--text-secondary)] font-normal leading-none">
-                        AI Health
+                        Clinical Health
                     </span>
                 </div>
             </Link>
@@ -30,7 +30,7 @@ export default function MobileTopBar() {
             <div className="flex items-center gap-2">
                 <ThemeSwitcher variant="dropdown" />
                 <div className="w-7 h-7 flex items-center justify-center">
-                    <UserButton afterSignOutUrl="/" />
+                    <UserButton />
                 </div>
             </div>
         </header>

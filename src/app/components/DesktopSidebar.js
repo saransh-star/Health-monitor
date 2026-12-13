@@ -19,7 +19,7 @@ import {
 
 const NAV_ITEMS = [
     { href: '/', label: 'Today', icon: LuActivity, badge: null },
-    { href: '/scan', label: 'AI Food Scanner', icon: LuCamera, badge: 'AI' },
+    { href: '/scan', label: 'Meal Scanner', icon: LuCamera, badge: 'LangGraph' },
     { href: '/log', label: 'Nutrition History', icon: LuUtensils, badge: null },
     { href: '/analytics', label: 'Health Analytics', icon: LuTrendingUp, badge: null },
     { href: '/insights', label: 'Health Insights', icon: LuSparkles, badge: 'Smart' },
@@ -117,10 +117,10 @@ export default function DesktopSidebar() {
                 <div className="mx-3 my-2 p-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] relative overflow-hidden">
                     <div className="flex items-center gap-2 mb-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-success)] animate-pulse" />
-                        <span className="text-[11px] font-semibold text-[var(--text-primary)]">AI Telemetry</span>
+                        <span className="text-[11px] font-semibold text-[var(--text-primary)]">Clinical Engine</span>
                     </div>
                     <p className="text-[10px] text-[var(--text-secondary)] leading-relaxed">
-                        Multimodal meal recognition & real-time macro telemetry active.
+                        LangGraph deterministic macro verification & IFCT grounding active.
                     </p>
                 </div>
             )}

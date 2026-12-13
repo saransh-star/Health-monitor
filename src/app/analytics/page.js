@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { getWeeklyStats, getProfile, getWeightHistory } from '../actions';
+import { getGuestProfile, getGuestWeights, computeGuestWeeklyStats } from '../lib/guestStore';
+import { useUser } from '@clerk/nextjs';
 import ThemeSwitcher from '../components/ThemeSwitcher';
 import { useTheme } from '../components/ThemeProvider';
 import {
@@ -18,6 +20,7 @@ import {
     Pie,
     Cell,
     Legend,
+    ReferenceLine,
 } from 'recharts';
 import {
     LuTrendingUp,
@@ -30,6 +33,7 @@ import {
 } from 'react-icons/lu';
 
 export default function AnalyticsPage() {
+    const { isLoaded, isSignedIn } = useUser();
     const [range, setRange] = useState(7); // 7 | 30 | 90 days
     const [stats, setStats] = useState([]);
     const [profile, setProfile] = useState(null);
@@ -51,13 +55,16 @@ export default function AnalyticsPage() {
     }, [range]);
 
     const loadAnalytics = useCallback(async () => {
+        if (!isLoaded) return;
         try {
             const offset = new Date().getTimezoneOffset();
-            const [s, p, w] = await Promise.all([
-                getWeeklyStats(offset, range),
-                getProfile(),
-                getWeightHistory(),
-            ]);
+            const [s, p, w] = isSignedIn
+                ? await Promise.all([
+                      getWeeklyStats(offset, range),
+                      getProfile(),
+                      getWeightHistory(),
+                  ])
+                : [computeGuestWeeklyStats(range), getGuestProfile(), getGuestWeights()];
             setStats(s || []);
             setProfile(p);
             setWeights(w || []);
@@ -74,7 +81,7 @@ export default function AnalyticsPage() {
         } finally {
             setLoading(false);
         }
-    }, [range]);
+    }, [range, isLoaded, isSignedIn]);
 
     useEffect(() => {
         loadAnalytics();
@@ -242,6 +249,13 @@ export default function AnalyticsPage() {
                                     boxShadow: '0 8px 24px rgba(0,0,0,0.3)',
                                 }}
                                 formatter={(val) => [`${val} kcal`, 'Calories']}
+                            />
+                            <ReferenceLine
+                                y={target}
+                                stroke="#9B8CFF"
+                                strokeDasharray="4 4"
+                                strokeWidth={1.5}
+                                label={{ value: `Target (${target})`, position: 'insideTopRight', fill: '#9B8CFF', fontSize: 10 }}
                             />
                             <Area
                                 type="monotone"

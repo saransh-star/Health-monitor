@@ -10,14 +10,11 @@
   },
   "dependencies": {
     "@clerk/nextjs": "^6.38.3",
-    "@google/genai": "^1.42.0",
-    "@neondatabase/serverless": "^1.0.2",
-    "@vercel/postgres": "^0.10.0",
-    "chart.js": "^4.4.0",
+    "@langchain/core": "^1.3.0",
+    "@langchain/langgraph": "^1.5.3",
     "next": "^15.1.0",
     "pg": "^8.19.0",
     "react": "^19.0.0",
-    "react-chartjs-2": "^5.2.0",
     "react-dom": "^19.0.0",
     "react-icons": "^5.4.0",
     "recharts": "^3.7.0"

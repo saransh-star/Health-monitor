@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 680" width="1200" height="680" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F4F7FB"/>
+      <stop offset="100%" stop-color="#EAF0F8"/>
+    </linearGradient>
+    <marker id="arrowViolet" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#635BDB"/>
+    </marker>
+    <marker id="arrowMint" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#168A70"/>
+    </marker>
+    <marker id="arrowAmber" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+      <polygon points="0 0, 10 3.5, 0 7" fill="#B7791F"/>
+    </marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect width="1200" height="680" rx="18" fill="url(#bgGrad)" stroke="#E1E7F0" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="40" y="48" fill="#182230" font-size="22" font-weight="800" letter-spacing="-0.3">NutriSnap — Clinical Nutrition &amp; Health Monitor Architecture</text>
+  <text x="40" y="72" fill="#65748B" font-size="13">Next.js 15 App Router • Deterministic LangChain + LangGraph Engine (0 External AI APIs) • PostgreSQL pgvector + Guest Mode</text>
+  <rect x="930" y="30" width="230" height="32" rx="16" fill="#FFFFFF" stroke="#168A70" stroke-width="1.2"/>
+  <circle cx="950" cy="46" r="5" fill="#168A70"/>
+  <text x="964" y="50" fill="#168A70" font-size="12" font-weight="700">100% Deterministic &amp; Offline-Safe</text>
+
+  <!-- LAYER 1: CLIENT LAYER -->
+  <rect x="40" y="100" width="330" height="540" rx="16" fill="#FFFFFF" stroke="#E1E7F0" stroke-width="1.5"/>
+  <rect x="40" y="100" width="330" height="40" rx="16" fill="#EDF2F8"/>
+  <text x="60" y="125" fill="#635BDB" font-size="13" font-weight="700" letter-spacing="0.6">1. CLIENT LAYER (NEXT.JS 15 + REACT 19)</text>
+
+  <rect x="60" y="158" width="290" height="72" rx="12" fill="#F8FAFD" stroke="#E1E7F0"/>
+  <text x="76" y="182" fill="#182230" font-size="14" font-weight="700">Dashboard &amp; Recharts Analytics</text>
+  <text x="76" y="202" fill="#65748B" font-size="11.5">Calorie Ring, Macro Bars, Streak, 7/30/90d Trends</text>
+  <text x="76" y="218" fill="#2563EB" font-size="11">Target ReferenceLine + Local Timezone Sync</text>
+
+  <rect x="60" y="246" width="290" height="92" rx="12" fill="#F8FAFD" stroke="#635BDB" stroke-width="1.2"/>
+  <text x="76" y="270" fill="#182230" font-size="14" font-weight="700">Multi-Mode Scanner (/scan)</text>
+  <text x="76" y="290" fill="#65748B" font-size="11.5">• Live Browser BarcodeDetector (EAN-13/UPC)</text>
+  <text x="76" y="307" fill="#65748B" font-size="11.5">• Nutri-Score (A–E), NOVA (1–4) &amp; Healthier Swaps</text>
+  <text x="76" y="324" fill="#168A70" font-size="11.5">• Natural Language Meal Parser + Autocomplete</text>
+
+  <rect x="60" y="354" width="290" height="76" rx="12" fill="#F8FAFD" stroke="#E1E7F0"/>
+  <text x="76" y="378" fill="#182230" font-size="14" font-weight="700">Diary, Goals &amp; Clinical Profile</text>
+  <text x="76" y="398" fill="#65748B" font-size="11.5">Macro-Intent Search, Custom Targets, HbA1c/LDL</text>
+  <text x="76" y="414" fill="#65748B" font-size="11.5">6-Theme Engine (Tailwind v4 CSS Variables)</text>
+
+  <rect x="60" y="446" width="290" height="84" rx="12" fill="#F8FAFD" stroke="#168A70" stroke-width="1.2"/>
+  <text x="76" y="470" fill="#168A70" font-size="14" font-weight="700">Offline Guest Store (guestStore.js)</text>
+  <text x="76" y="490" fill="#65748B" font-size="11.5">Full localStorage CRUD when signed out</text>
+  <text x="76" y="507" fill="#65748B" font-size="11.5">IndexedDB pendingUploads Queue</text>
+
+  <rect x="60" y="546" width="290" height="76" rx="12" fill="#EDF2F8" stroke="#D3DDEB"/>
+  <text x="76" y="570" fill="#182230" font-size="13" font-weight="700">Clerk Auth (@clerk/nextjs)</text>
+  <text x="76" y="590" fill="#65748B" font-size="11.5">Seamless Guest Preview vs. Authenticated Sync</text>
+  <text x="76" y="606" fill="#B7791F" font-size="11">Middleware + Per-User Isolation</text>
+
+  <!-- LAYER 2: API & SERVER ACTIONS -->
+  <rect x="420" y="100" width="320" height="240" rx="16" fill="#FFFFFF" stroke="#E1E7F0" stroke-width="1.5"/>
+  <rect x="420" y="100" width="320" height="40" rx="16" fill="#EDF2F8"/>
+  <text x="440" y="125" fill="#2563EB" font-size="13" font-weight="700" letter-spacing="0.6">2. API ROUTES &amp; SERVER ACTIONS</text>
+
+  <rect x="440" y="156" width="280" height="46" rx="10" fill="#F8FAFD" stroke="#E1E7F0"/>
+  <text x="454" y="176" fill="#182230" font-size="12.5" font-weight="700">/api/barcode &amp; /api/analyze-text</text>
+  <text x="454" y="193" fill="#65748B" font-size="11">Barcode Lookup, Autocomplete, Meal Parsing</text>
+
+  <rect x="440" y="212" width="280" height="46" rx="10" fill="#F8FAFD" stroke="#E1E7F0"/>
+  <text x="454" y="232" fill="#182230" font-size="12.5" font-weight="700">/api/get-insight &amp; actions.js</text>
+  <text x="454" y="249" fill="#65748B" font-size="11">RunnableLambda Coaching + Local-Date Queries</text>
+
+  <rect x="440" y="268" width="280" height="54" rx="10" fill="#F8FAFD" stroke="#B7791F" stroke-width="1.2"/>
+  <text x="454" y="289" fill="#B7791F" font-size="12.5" font-weight="700">/api/mcp (JSON-RPC 2.0 Server)</text>
+  <text x="454" y="306" fill="#65748B" font-size="11">Clerk / Bearer Auth • 4 Clinical &amp; Nutrition Tools</text>
+
+  <!-- LAYER 3: LANGCHAIN + LANGGRAPH ENGINE -->
+  <rect x="420" y="365" width="320" height="275" rx="16" fill="#FFFFFF" stroke="#635BDB" stroke-width="1.5"/>
+  <rect x="420" y="365" width="320" height="40" rx="16" fill="#EDF2F8"/>
+  <text x="440" y="390" fill="#635BDB" font-size="13" font-weight="700" letter-spacing="0.6">3. LANGCHAIN + LANGGRAPH ENGINE</text>
+
+  <rect x="440" y="420" width="132" height="54" rx="10" fill="#F8FAFD" stroke="#635BDB"/>
+  <text x="452" y="442" fill="#182230" font-size="12" font-weight="700">1. Decomposer</text>
+  <text x="452" y="459" fill="#65748B" font-size="10.5">RunnableLambda NLP</text>
+
+  <rect x="588" y="420" width="132" height="54" rx="10" fill="#F8FAFD" stroke="#635BDB"/>
+  <text x="600" y="442" fill="#182230" font-size="12" font-weight="700">2. Retriever</text>
+  <text x="600" y="459" fill="#65748B" font-size="10.5">BM25 + Trigram RAG</text>
+
+  <rect x="440" y="494" width="132" height="58" rx="10" fill="#F8FAFD" stroke="#168A70"/>
+  <text x="452" y="516" fill="#182230" font-size="12" font-weight="700">3. Synthesizer</text>
+  <text x="452" y="533" fill="#65748B" font-size="10.5">Biomarker-Aware</text>
+  <text x="452" y="546" fill="#168A70" font-size="10">Health Score + Swaps</text>
+
+  <rect x="588" y="494" width="132" height="58" rx="10" fill="#F8FAFD" stroke="#B7791F"/>
+  <text x="600" y="516" fill="#182230" font-size="12" font-weight="700">4. Calibrator</text>
+  <text x="600" y="533" fill="#65748B" font-size="10.5">Conditional Loop</text>
+  <text x="600" y="546" fill="#B7791F" font-size="10">IFCT Snap (&lt;=2x)</text>
+
+  <rect x="440" y="568" width="280" height="56" rx="10" fill="#EDF2F8" stroke="#168A70"/>
+  <text x="454" y="590" fill="#168A70" font-size="12" font-weight="700">Atwater &amp; Density Physics Guardrails</text>
+  <text x="454" y="608" fill="#65748B" font-size="11">4P + 4C + 9F (±12% check) • Max 9.0 kcal/g</text>
+
+  <!-- LAYER 4: KNOWLEDGE & POSTGRES -->
+  <rect x="790" y="100" width="370" height="540" rx="16" fill="#FFFFFF" stroke="#E1E7F0" stroke-width="1.5"/>
+  <rect x="790" y="100" width="370" height="40" rx="16" fill="#EDF2F8"/>
+  <text x="810" y="125" fill="#168A70" font-size="13" font-weight="700" letter-spacing="0.6">4. KNOWLEDGE BASES &amp; POSTGRESQL</text>
+
+  <rect x="810" y="158" width="330" height="90" rx="12" fill="#F8FAFD" stroke="#168A70"/>
+  <text x="826" y="182" fill="#182230" font-size="14" font-weight="700">Clinical Food KB (IFCT 2017 / USDA)</text>
+  <text x="826" y="202" fill="#65748B" font-size="11.5">Wrapped as LangChain Document objects</text>
+  <text x="826" y="220" fill="#65748B" font-size="11.5">Indian culinary synonyms + GI + Micronutrients</text>
+  <text x="826" y="236" fill="#168A70" font-size="11">Zero-latency local retrieval</text>
+
+  <rect x="810" y="264" width="330" height="90" rx="12" fill="#F8FAFD" stroke="#635BDB"/>
+  <text x="826" y="288" fill="#182230" font-size="14" font-weight="700">Offline Barcode Catalog (24+ SKUs)</text>
+  <text x="826" y="308" fill="#65748B" font-size="11.5">EAN-13 / UPC-A FSSAI Label Declarations</text>
+  <text x="826" y="326" fill="#65748B" font-size="11.5">Nutri-Score, NOVA, Sugar, Sodium, Allergens</text>
+  <text x="826" y="342" fill="#635BDB" font-size="11">1-Click Healthier Swap Graph</text>
+
+  <rect x="810" y="370" width="330" height="250" rx="12" fill="#F8FAFD" stroke="#2563EB"/>
+  <text x="826" y="394" fill="#2563EB" font-size="14" font-weight="700">PostgreSQL + pgvector (Neon)</text>
+  <text x="826" y="418" fill="#182230" font-size="12" font-weight="600">• profiles (+ preferences JSONB)</text>
+  <text x="826" y="440" fill="#182230" font-size="12" font-weight="600">• meals (JSONB + local date queries)</text>
+  <text x="826" y="462" fill="#182230" font-size="12" font-weight="600">• weights (daily weigh-in history)</text>
+  <text x="826" y="484" fill="#182230" font-size="12" font-weight="600">• user_biometric_profiles (HbA1c, LDL, BP)</text>
+  <text x="826" y="506" fill="#182230" font-size="12" font-weight="600">• daily_biometrics (steps, burn, sleep, RHR)</text>
+  <text x="826" y="528" fill="#182230" font-size="12" font-weight="600">• clinical_food_items &amp; user_meal_embeddings</text>
+  <text x="826" y="556" fill="#65748B" font-size="11">Local 768-dim FNV-1a + Trigram Vectors</text>
+  <text x="826" y="574" fill="#168A70" font-size="11">HNSW Cosine Index • Strict user_id Isolation</text>
+
+  <!-- ARROWS -->
+  <line x1="370" y1="220" x2="420" y2="220" stroke="#635BDB" stroke-width="2" marker-end="url(#arrowViolet)"/>
+  <line x1="370" y1="490" x2="420" y2="490" stroke="#168A70" stroke-width="2" marker-end="url(#arrowMint)"/>
+  <line x1="580" y1="340" x2="580" y2="365" stroke="#635BDB" stroke-width="2" marker-end="url(#arrowViolet)"/>
+  <line x1="740" y1="220" x2="790" y2="220" stroke="#168A70" stroke-width="2" marker-end="url(#arrowMint)"/>
+  <line x1="740" y1="450" x2="790" y2="450" stroke="#635BDB" stroke-width="2" marker-end="url(#arrowViolet)"/>
+  <line x1="740" y1="300" x2="790" y2="300" stroke="#B7791F" stroke-width="2" marker-end="url(#arrowAmber)"/>
+</svg>

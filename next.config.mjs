@@ -8,15 +8,14 @@ const __dirname = path.dirname(__filename);
 const nextConfig = {
     outputFileTracingRoot: __dirname,
     compress: true,
-    eslint: {
-        ignoreDuringBuilds: true,
-    },
     experimental: {
         optimizePackageImports: [
             'react-icons',
             'react-icons/lu',
             'recharts',
             '@clerk/nextjs',
+            '@langchain/core',
+            '@langchain/langgraph',
         ],
     },
 };

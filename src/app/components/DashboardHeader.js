@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import Link from 'next/link';
+import { getLocalDateString } from '../lib/dateUtils';
 import {
     LuFlame,
     LuCalendar,
@@ -23,22 +24,24 @@ export default function DashboardHeader({
     target = 2000,
 }) {
     const [showNotifications, setShowNotifications] = useState(false);
-    const [notifications, setNotifications] = useState([
+    const [readIds, setReadIds] = useState([3]);
+
+    const notifications = useMemo(() => [
         {
             id: 1,
             title: 'Afternoon Hydration',
             desc: 'Hydration check: Log a glass of water to reach your 2,500 ml target.',
             time: '20m ago',
-            read: false,
+            read: readIds.includes(1),
             icon: LuDroplets,
             color: 'text-sky-400',
         },
         {
             id: 2,
             title: 'Logging Streak',
-            desc: `You have active logging ${streak > 0 ? `${streak} days in a row` : 'today'}! Keep it going.`,
+            desc: `You have active logging ${streak > 0 ? `${streak} day${streak !== 1 ? 's' : ''} in a row` : 'today'}! Keep it going.`,
             time: '2h ago',
-            read: false,
+            read: readIds.includes(2),
             icon: LuFlame,
             color: 'text-orange-400',
         },
@@ -47,18 +50,21 @@ export default function DashboardHeader({
             title: 'Evening Calorie Budget',
             desc: `${Math.max(target - calories, 0)} kcal remaining for balanced evening dinner.`,
             time: '4h ago',
-            read: true,
+            read: readIds.includes(3),
             icon: LuUtensils,
             color: 'text-emerald-400',
         },
-    ]);
+    ], [readIds, streak, target, calories]);
 
-    const notifRef = useRef(null);
+    const desktopNotifRef = useRef(null);
+    const mobileNotifRef = useRef(null);
 
     // Close notifications on outside click
     useEffect(() => {
         function handleClickOutside(e) {
-            if (notifRef.current && !notifRef.current.contains(e.target)) {
+            const insideDesktop = desktopNotifRef.current && desktopNotifRef.current.contains(e.target);
+            const insideMobile = mobileNotifRef.current && mobileNotifRef.current.contains(e.target);
+            if (!insideDesktop && !insideMobile) {
                 setShowNotifications(false);
             }
         }
@@ -67,7 +73,7 @@ export default function DashboardHeader({
     }, []);
 
     const markAllRead = () => {
-        setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+        setReadIds(notifications.map((n) => n.id));
     };
 
     const unreadCount = notifications.filter((n) => !n.read).length;
@@ -80,9 +86,9 @@ export default function DashboardHeader({
         return 'Good evening';
     };
 
-    // Date calculations
+    // Local date calculations
     const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
+    const todayStr = getLocalDateString(today);
     const isToday = !selectedDateStr || selectedDateStr === todayStr;
 
     const displayDate = selectedDateStr ? new Date(selectedDateStr + 'T00:00:00') : today;
@@ -209,7 +215,7 @@ export default function DashboardHeader({
                     </Link>
 
                     {/* Notification Bell */}
-                    <div className="relative" ref={notifRef}>
+                    <div className="relative" ref={desktopNotifRef}>
                         <button
                             type="button"
                             onClick={() => setShowNotifications(!showNotifications)}
@@ -301,7 +307,7 @@ export default function DashboardHeader({
                         </div>
 
                         {/* Notification Bell */}
-                        <div className="relative" ref={notifRef}>
+                        <div className="relative" ref={mobileNotifRef}>
                             <button
                                 type="button"
                                 onClick={() => setShowNotifications(!showNotifications)}

@@ -1,80 +1,75 @@
-import { GoogleGenAI } from '@google/genai';
 import { NextResponse } from 'next/server';
-import { auth } from '@clerk/nextjs/server';
+import { RunnableLambda } from '@langchain/core/runnables';
 
-const genAI = new GoogleGenAI({ apiKey: process.env.GOOGLE_API_KEY });
+const insightRunnable = RunnableLambda.from(async ({ weeklyStats = [], profile = null }) => {
+    const safeProfile = profile || {
+        dailyCalorieTarget: 1800,
+        currentWeight: 75,
+        goalWeight: 70,
+        unit: 'kg',
+    };
+
+    const targetCalories = Number(safeProfile.dailyCalorieTarget) || 1800;
+    const proteinTarget = safeProfile.preferences?.proteinTarget || Math.round((targetCalories * 0.3) / 4);
+    const fiberTarget = safeProfile.preferences?.fiberTarget || 30;
+
+    let totalCalories = 0;
+    let totalProtein = 0;
+    let totalFiber = 0;
+
+    const activeDays = (weeklyStats || []).filter((day) => {
+        const cal = Number(day.calories || 0);
+        if (cal > 0) {
+            totalCalories += cal;
+            totalProtein += Number(day.protein || 0);
+            totalFiber += Number(day.fiber || 0);
+            return true;
+        }
+        return false;
+    }).length;
+
+    if (activeDays === 0) {
+        return 'Log a few meals to unlock your deterministic LangGraph coaching summary based on your calorie budget and macro targets.';
+    }
+
+    const avgCalories = Math.round(totalCalories / activeDays);
+    const avgProtein = Math.round(totalProtein / activeDays);
+    const avgFiber = Math.round(totalFiber / activeDays);
+
+    const calDiff = targetCalories - avgCalories;
+    const proteinGap = proteinTarget - avgProtein;
+
+    const parts = [];
+    if (Math.abs(calDiff) <= 150) {
+        parts.push(`Across ${activeDays} tracked day${activeDays > 1 ? 's' : ''}, your ${avgCalories.toLocaleString()} kcal daily average is right on your ${targetCalories.toLocaleString()} kcal target.`);
+    } else if (calDiff > 150) {
+        parts.push(`Across ${activeDays} tracked day${activeDays > 1 ? 's' : ''}, you averaged ${avgCalories.toLocaleString()} kcal/day (${calDiff} kcal under your ${targetCalories.toLocaleString()} kcal target).`);
+    } else {
+        parts.push(`Across ${activeDays} tracked day${activeDays > 1 ? 's' : ''}, you averaged ${avgCalories.toLocaleString()} kcal/day (${Math.abs(calDiff)} kcal above your ${targetCalories.toLocaleString()} kcal target).`);
+    }
+
+    if (proteinGap > 15) {
+        parts.push(`Your protein average is ${avgProtein}g vs a ${proteinTarget}g goal — add 100g low-fat paneer, Greek yogurt, or roasted soya chunks to close the ${proteinGap}g gap.`);
+    } else {
+        parts.push(`Protein pacing is solid at ${avgProtein}g/day against your ${proteinTarget}g target.`);
+    }
+
+    if (avgFiber < fiberTarget - 8) {
+        parts.push(`Fiber is averaging ${avgFiber}g/day; adding whole wheat phulkas, oats, or chia seeds will help hit ${fiberTarget}g.`);
+    }
+
+    return parts.join(' ');
+});
 
 export async function POST(request) {
     try {
-        let userId = null;
-        try {
-            const authObj = await auth();
-            userId = authObj?.userId;
-        } catch (e) {
-            console.warn('Auth check skipped in get-insight:', e);
-        }
-
         const body = await request.json().catch(() => ({}));
-        const { weeklyStats = [], profile = null } = body;
-
-        // If in public demo / guest mode without active Clerk session, provide realistic nutritional insight
-        if (!userId) {
-            return NextResponse.json({
-                insight: "You're off to a strong start today with 1,100 calories logged! To reach your 135g daily protein target while staying within your caloric budget, try incorporating grilled paneer or a warm bowl of dal makhani into your evening dinner."
-            });
-        }
-
-        // Provide safe un-initialized defaults if profile is null
-        const safeProfile = profile || {
-            dailyCalorieTarget: 2000,
-            currentWeight: 'unknown',
-            goalWeight: 'unknown',
-            unit: 'kg'
-        };
-
-        // Ensure we actually have recent data
-        let totalCalories = 0;
-        let totalProtein = 0;
-        const daysTracked = weeklyStats.filter(day => {
-            totalCalories += day.calories;
-            totalProtein += day.protein;
-            return day.calories > 0;
-        }).length;
-
-        if (daysTracked === 0) {
-            return NextResponse.json({
-                insight: "Log some meals over the next few days to get your first personalized insight!"
-            });
-        }
-
-        const avgCalories = Math.round(totalCalories / daysTracked);
-        const avgProtein = Math.round(totalProtein / daysTracked);
-
-        const prompt = `
-        You are a supportive, expert nutritionist.
-        The user is an Indian vegetarian.
-        
-        Profile Goals: 
-        - Daily Calorie Target: ${safeProfile.dailyCalorieTarget} kcal
-        - Current Weight: ${safeProfile.currentWeight} ${safeProfile.unit}
-        - Goal Weight: ${safeProfile.goalWeight} ${safeProfile.unit}
-        
-        Over the last 7 days, they tracked meals on ${daysTracked} days.
-        Their average daily intake was ${avgCalories} kcal and ${avgProtein}g of protein.
-        
-        Write a short, engaging 2-3 sentence coaching insight.
-        Since they are Indian vegetarian, optionally suggest a specific, realistic high-protein vegetarian food (like paneer, dal, soy chunks, Greek yogurt, or chickpeas) if they need more protein.
-        Do NOT use markdown. Do NOT use bullet points. Make it sound like a friendly text message from a human coach.
-        `;
-
-        const response = await genAI.models.generateContent({
-            model: 'gemini-3-flash-preview',
-            contents: prompt,
+        const insight = await insightRunnable.invoke({
+            weeklyStats: body.weeklyStats || [],
+            profile: body.profile || null,
         });
-        const text = response.text || '';
 
-        return NextResponse.json({ insight: text.trim() });
-
+        return NextResponse.json({ insight });
     } catch (error) {
         console.error('Insight generation error:', error);
         return NextResponse.json({ error: 'Failed to generate insight' }, { status: 500 });

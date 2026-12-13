@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import { getProfile, getDashboardStats, getWeeklyStats } from '../actions';
+import { computeGuestDashboardBundle } from '../lib/guestStore';
+import { useUser } from '@clerk/nextjs';
 import ThemeSwitcher from '../components/ThemeSwitcher';
 import AIInsightsCard from '../components/AIInsightsCard';
 import Link from 'next/link';
@@ -17,6 +19,7 @@ import {
 } from 'react-icons/lu';
 
 export default function InsightsPage() {
+    const { isLoaded, isSignedIn } = useUser();
     const [profile, setProfile] = useState(null);
     const [calories, setCalories] = useState(0);
     const [macros, setMacros] = useState({ protein: 0, carbs: 0, fat: 0, fiber: 0 });
@@ -25,29 +28,39 @@ export default function InsightsPage() {
     const [loading, setLoading] = useState(true);
 
     const loadData = useCallback(async () => {
+        if (!isLoaded) return;
         setLoading(true);
         try {
             const offset = new Date().getTimezoneOffset();
-            const [p, stats, wStats] = await Promise.all([
-                getProfile(),
-                getDashboardStats(offset),
-                getWeeklyStats(offset, 7),
-            ]);
-            setProfile(p);
-            if (stats) {
-                setCalories(stats.dailyMacros.calories);
-                setMacros(stats.dailyMacros);
-                setStreak(stats.streak || 0);
-            }
-            if (wStats) {
-                setWeeklyStats(wStats);
+            if (isSignedIn) {
+                const [p, stats, wStats] = await Promise.all([
+                    getProfile(),
+                    getDashboardStats(offset),
+                    getWeeklyStats(offset, 7),
+                ]);
+                setProfile(p);
+                if (stats) {
+                    setCalories(stats.dailyMacros.calories);
+                    setMacros(stats.dailyMacros);
+                    setStreak(stats.streak || 0);
+                }
+                if (wStats) {
+                    setWeeklyStats(wStats);
+                }
+            } else {
+                const bundle = computeGuestDashboardBundle();
+                setProfile(bundle.profile);
+                setCalories(bundle.stats.dailyMacros.calories);
+                setMacros(bundle.stats.dailyMacros);
+                setStreak(bundle.stats.streak || 0);
+                setWeeklyStats(bundle.weeklyStats || []);
             }
         } catch (e) {
             console.error('Failed to load insights data:', e);
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [isLoaded, isSignedIn]);
 
     useEffect(() => {
         loadData();

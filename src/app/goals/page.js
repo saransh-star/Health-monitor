@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { getProfile, saveProfile } from '../actions';
+import { getGuestProfile, saveGuestProfile } from '../lib/guestStore';
+import { useUser } from '@clerk/nextjs';
 import ThemeSwitcher from '../components/ThemeSwitcher';
 import {
     LuTarget,
@@ -14,6 +16,7 @@ import {
 } from 'react-icons/lu';
 
 export default function GoalsPage() {
+    const { isLoaded, isSignedIn } = useUser();
     const [profile, setProfile] = useState(null);
     const [saved, setSaved] = useState(false);
     const [mounted, setMounted] = useState(false);
@@ -48,19 +51,22 @@ export default function GoalsPage() {
     }, []);
 
     useEffect(() => {
+        if (!isLoaded) return;
         async function load() {
             try {
-                const p = await getProfile();
+                const p = isSignedIn ? await getProfile() : getGuestProfile();
                 if (p) {
                     setProfile(p);
-                    setCalories(p.dailyCalorieTarget || 1800);
+                    const baseCal = p.dailyCalorieTarget || 1800;
+                    const prefs = p.preferences || {};
+                    setCalories(baseCal);
                     setGoalWeight(p.goalWeight || 70);
                     setUnit(p.unit || 'kg');
-
-                    const baseCal = p.dailyCalorieTarget || 1800;
-                    setProtein(Math.round((baseCal * 0.3) / 4));
-                    setCarbs(Math.round((baseCal * 0.4) / 4));
-                    setFat(Math.round((baseCal * 0.25) / 9));
+                    setProtein(prefs.proteinTarget ?? Math.round((baseCal * 0.3) / 4));
+                    setCarbs(prefs.carbsTarget ?? Math.round((baseCal * 0.4) / 4));
+                    setFat(prefs.fatTarget ?? Math.round((baseCal * 0.25) / 9));
+                    setFiber(prefs.fiberTarget ?? 30);
+                    setHydration(prefs.hydrationTarget ?? 2500);
 
                     try {
                         sessionStorage.setItem('nutrisnap_profile_cache', JSON.stringify(p));
@@ -73,7 +79,7 @@ export default function GoalsPage() {
             }
         }
         load();
-    }, []);
+    }, [isLoaded, isSignedIn]);
 
     const handleSave = async (e) => {
         e.preventDefault();
@@ -82,13 +88,24 @@ export default function GoalsPage() {
             dailyCalorieTarget: parseInt(calories, 10) || 1800,
             goalWeight: parseFloat(goalWeight) || 0,
             unit,
+            preferences: {
+                ...(profile?.preferences || {}),
+                proteinTarget: parseInt(protein, 10) || 135,
+                carbsTarget: parseInt(carbs, 10) || 180,
+                fatTarget: parseInt(fat, 10) || 50,
+                fiberTarget: parseInt(fiber, 10) || 30,
+                hydrationTarget: parseInt(hydration, 10) || 2500,
+            },
         };
 
-        await saveProfile(updated);
+        const res = await saveProfile(updated);
+        if (res?.localOnly || !isSignedIn) {
+            saveGuestProfile(updated);
+        }
         setProfile(updated);
         try {
             sessionStorage.setItem('nutrisnap_profile_cache', JSON.stringify(updated));
-            sessionStorage.removeItem('nutrisnap_dashboard_cache'); // Invalidate stale dashboard cache
+            sessionStorage.removeItem('nutrisnap_dashboard_cache');
         } catch (err) {}
         setSaved(true);
         setTimeout(() => setSaved(false), 2500);
@@ -198,13 +215,18 @@ export default function GoalsPage() {
 
                 {/* 2. Macronutrient Target Distribution */}
                 <section className="nutri-card p-6 space-y-5">
-                    <div>
-                        <h2 className="text-base font-bold text-[var(--text-primary)]">
-                            Macronutrient Split
-                        </h2>
-                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                            Fine-tune your daily grams of Protein, Carbohydrates, Fat, and Fiber.
-                        </p>
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                        <div>
+                            <h2 className="text-base font-bold text-[var(--text-primary)]">
+                                Macronutrient Split
+                            </h2>
+                            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                                Fine-tune your daily grams of Protein, Carbohydrates, Fat, and Fiber.
+                            </p>
+                        </div>
+                        <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-card-elevated)] border border-[var(--border-color)] text-[var(--text-secondary)] tabular-nums self-start sm:self-auto">
+                            Macro Sum: <strong className="text-[var(--text-primary)]">{computedCal.toLocaleString()}</strong> / {calories.toLocaleString()} kcal
+                        </span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
