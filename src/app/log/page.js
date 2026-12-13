@@ -14,8 +14,6 @@ import {
     LuFlame,
     LuSearch,
     LuX,
-    LuClock,
-    LuSparkles,
 } from 'react-icons/lu';
 
 export default function LogPage() {
@@ -239,14 +237,9 @@ export default function LogPage() {
         <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">
             {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-[var(--border-color)]">
-                <div>
-                    <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                        Daily Food Diary
-                    </h1>
-                    <p className="hidden sm:block text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-                        Track, review, and adjust your complete meal timeline and nutritional totals.
-                    </p>
-                </div>
+                <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+                    Diary
+                </h1>
 
                 <div className="flex items-center gap-2">
                     <button
@@ -291,14 +284,14 @@ export default function LogPage() {
                 </div>
 
                 <div className="relative sm:w-80">
-                    <div className="absolute left-3 top-2.5 flex items-center gap-1 text-[var(--accent-primary)] pointer-events-none">
-                        <LuSparkles className="text-xs" />
+                    <div className="absolute left-3 top-2.5 flex items-center gap-1 text-[var(--text-muted)] pointer-events-none">
+                        <LuSearch className="text-xs" />
                     </div>
                     <input
                         type="text"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search meals or macros (e.g. 'high protein', 'paneer')..."
+                        placeholder="Search meals..."
                         className="w-full pl-8 pr-8 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)] transition-colors"
                     />
                     {isSearching ? (

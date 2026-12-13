@@ -76,14 +76,9 @@ export default function InsightsPage() {
         <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">
             {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-[var(--border-color)]">
-                <div>
-                    <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                        AI Health Insights
-                    </h1>
-                    <p className="hidden sm:block text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-                        Actionable, data-supported observations designed to build sustainable wellness habits.
-                    </p>
-                </div>
+                <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+                    Insights
+                </h1>
 
                 <div className="flex items-center gap-2">
                     <button
@@ -120,27 +115,27 @@ export default function InsightsPage() {
             {/* Evidence-Based Wellness Guidance Cards */}
             <div className="space-y-3 pt-2">
                 <h2 className="text-base font-bold text-[var(--text-primary)]">
-                    Evidence-Based Nutrition Guidelines
+                    Nutrition Tips
                 </h2>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="nutri-card p-5 space-y-2">
                         <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
                             <LuLightbulb className="text-amber-400 text-sm" />
-                            <span>Optimal Protein Pacing</span>
+                            <span>Protein Pacing</span>
                         </div>
                         <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                            Distributing protein across 3–4 meals (approx 25–35g per sitting) maximizes muscle protein synthesis and minimizes mid-day cravings.
+                            Aim for 25–35g protein per meal to stay fuller longer.
                         </p>
                     </div>
 
                     <div className="nutri-card p-5 space-y-2">
                         <div className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)]">
                             <LuHeart className="text-emerald-400 text-sm" />
-                            <span>The Power of Dietary Fiber</span>
+                            <span>Daily Fiber</span>
                         </div>
                         <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                            Aim for 30g+ daily of diverse prebiotic fiber from legumes, oats, flax, and berries to nourish your microbiome and stabilize glucose curves.
+                            Target 30g+ fiber daily from legumes, oats, and berries.
                         </p>
                     </div>
                 </div>

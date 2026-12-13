@@ -8,8 +8,6 @@ import {
     LuRefreshCw,
     LuCheck,
     LuClock,
-    LuTrendingUp,
-    LuShieldCheck,
 } from 'react-icons/lu';
 
 const STORAGE_KEY = 'nutrisnap_last_ai_insight';
@@ -110,19 +108,9 @@ export default function AIInsightsCard({
                     <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[var(--accent-primary)]/20 to-[var(--accent-secondary)]/20 text-[var(--accent-primary)] flex items-center justify-center border border-[var(--accent-primary)]/30 shrink-0">
                         <LuSparkles className="text-lg" />
                     </div>
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
-                                LangGraph Nutrition Coach
-                            </h2>
-                            <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/20">
-                                Stored
-                            </span>
-                        </div>
-                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                            Tailored nutrition observations • Updates only on your request
-                        </p>
-                    </div>
+                    <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
+                        Coach
+                    </h2>
                 </div>
 
                 {/* Controls: Timestamp & Explicit Update Button */}
@@ -170,7 +158,7 @@ export default function AIInsightsCard({
                     <div className="flex items-center gap-2">
                         <div className="w-5 h-5 rounded-full bg-[var(--accent-primary)]/30 animate-spin" />
                         <span className="text-xs font-semibold text-[var(--accent-primary)]">
-                            LangGraph is evaluating your daily macros and caloric pacing...
+                            Analyzing...
                         </span>
                     </div>
                     <div className="space-y-2">
@@ -181,49 +169,25 @@ export default function AIInsightsCard({
                 </div>
             ) : aiInsightText ? (
                 <div className="p-4 sm:p-5 rounded-2xl border border-[var(--accent-primary)]/25 bg-gradient-to-r from-[var(--accent-primary)]/10 via-[var(--bg-card-elevated)] to-[var(--bg-card)] space-y-3">
-                    <div className="flex items-center justify-between text-xs font-semibold text-[var(--accent-primary)]">
-                        <div className="flex items-center gap-2">
-                            <span className="w-2 h-2 rounded-full bg-[var(--accent-primary)] animate-pulse" />
-                            <span>Nutritional Synthesis</span>
-                        </div>
-                        {lastUpdated && (
-                            <span className="text-[10px] text-[var(--text-muted)] font-normal md:hidden">
-                                {lastUpdated}
-                            </span>
-                        )}
-                    </div>
-
                     <p className="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed font-normal">
                         &ldquo;{aiInsightText}&rdquo;
                     </p>
 
-                    <div className="pt-2 border-t border-[var(--border-color)] flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                        <div className="flex items-center gap-1.5">
-                            <LuShieldCheck className="text-emerald-400 text-xs" />
-                            <span>Persisted locally • Updates only when you tap &apos;Update Insight&apos;</span>
-                        </div>
+                    <div className="pt-2 border-t border-[var(--border-color)] flex items-center justify-end text-[11px] text-[var(--text-secondary)]">
                         <Link
                             href="/insights"
                             className="text-xs font-semibold text-[var(--accent-primary)] hover:underline inline-flex items-center gap-1"
                         >
-                            Full Health Insights <LuArrowRight className="text-[10px]" />
+                            More Insights <LuArrowRight className="text-[10px]" />
                         </Link>
                     </div>
                 </div>
             ) : (
                 /* Empty / Initial State before user requests an insight */
-                <div className="p-6 rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--bg-card-elevated)] text-center space-y-3">
-                    <div className="w-10 h-10 rounded-2xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] flex items-center justify-center mx-auto text-lg">
-                        <LuSparkles />
-                    </div>
-                    <div className="max-w-md mx-auto space-y-1">
-                        <h3 className="text-sm font-bold text-[var(--text-primary)]">
-                            No stored nutritional insight yet
-                        </h3>
-                        <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                            Your AI Coach synthesizes your meal logs, macro targets, and pacing to give you tailored recommendations. We will store it and only update it when you choose.
-                        </p>
-                    </div>
+                <div className="p-5 rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--bg-card-elevated)] text-center space-y-3">
+                    <p className="text-xs text-[var(--text-secondary)] max-w-md mx-auto">
+                        Get a quick summary based on your recent meals.
+                    </p>
                     <button
                         type="button"
                         onClick={handleUpdateInsight}
@@ -231,7 +195,7 @@ export default function AIInsightsCard({
                         className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-[var(--accent-primary)] to-[var(--accent-secondary)] text-white text-xs font-semibold shadow-md shadow-[var(--accent-glow)] hover:opacity-95 transition-all nutri-press"
                     >
                         <LuSparkles className="text-sm" />
-                        <span>Generate First AI Insight</span>
+                        <span>Get Insight</span>
                     </button>
                 </div>
             )}

@@ -108,10 +108,10 @@ export const THEMES = [
 ];
 
 const ThemeContext = createContext({
-    theme: 'ai-nebula',
-    resolvedTheme: 'ai-nebula',
-    themeConfig: THEMES[0],
-    isDark: true,
+    theme: 'warm-minimal',
+    resolvedTheme: 'warm-minimal',
+    themeConfig: THEMES[5],
+    isDark: false,
     setTheme: () => {},
     toggleTheme: () => {},
     themes: THEMES,
@@ -119,8 +119,8 @@ const ThemeContext = createContext({
 });
 
 export function ThemeProvider({ children }) {
-    const [theme, setThemeState] = useState('ai-nebula');
-    const [resolvedTheme, setResolvedTheme] = useState('ai-nebula');
+    const [theme, setThemeState] = useState('warm-minimal');
+    const [resolvedTheme, setResolvedTheme] = useState('warm-minimal');
     const [mounted, setMounted] = useState(false);
 
     const applyTheme = (targetTheme) => {
@@ -130,10 +130,10 @@ export function ThemeProvider({ children }) {
 
         if (targetTheme === 'system') {
             const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-            effective = prefersDark ? 'ai-nebula' : 'clinical-light';
+            effective = prefersDark ? 'ai-nebula' : 'warm-minimal';
         }
 
-        const validTheme = THEMES.find((t) => t.id === effective) ? effective : 'ai-nebula';
+        const validTheme = THEMES.find((t) => t.id === effective) ? effective : 'warm-minimal';
         setResolvedTheme(validTheme);
 
         // Update root attributes for CSS variables and styling
@@ -154,14 +154,14 @@ export function ThemeProvider({ children }) {
 
     useEffect(() => {
         const paramTheme = new URLSearchParams(window.location.search).get('theme');
-        const saved = paramTheme || localStorage.getItem('nutrisnap-theme') || 'ai-nebula';
+        const saved = paramTheme || localStorage.getItem('nutrisnap-theme') || 'warm-minimal';
         setThemeState(saved);
         applyTheme(saved);
         setMounted(true);
 
         const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
         const handleSystemChange = () => {
-            const current = localStorage.getItem('nutrisnap-theme') || 'ai-nebula';
+            const current = localStorage.getItem('nutrisnap-theme') || 'warm-minimal';
             if (current === 'system') {
                 applyTheme('system');
             }
@@ -182,8 +182,7 @@ export function ThemeProvider({ children }) {
     };
 
     const toggleTheme = () => {
-        // Quick toggle cycles between AI Nebula (Dark default) and Clinical Light (Light)
-        const next = resolvedTheme === 'clinical-light' ? 'ai-nebula' : 'clinical-light';
+        const next = resolvedTheme === 'warm-minimal' ? 'ai-nebula' : 'warm-minimal';
         setTheme(next);
         if (typeof navigator !== 'undefined' && navigator.vibrate) {
             navigator.vibrate(8);

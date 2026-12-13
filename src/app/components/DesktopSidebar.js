@@ -18,13 +18,13 @@ import {
 } from 'react-icons/lu';
 
 const NAV_ITEMS = [
-    { href: '/', label: 'Today', icon: LuActivity, badge: null },
-    { href: '/scan', label: 'Meal Scanner', icon: LuCamera, badge: 'LangGraph' },
-    { href: '/log', label: 'Nutrition History', icon: LuUtensils, badge: null },
-    { href: '/analytics', label: 'Health Analytics', icon: LuTrendingUp, badge: null },
-    { href: '/insights', label: 'Health Insights', icon: LuSparkles, badge: 'Smart' },
-    { href: '/goals', label: 'Goals & Targets', icon: LuTarget, badge: null },
-    { href: '/profile', label: 'Profile & Settings', icon: LuSettings, badge: null },
+    { href: '/', label: 'Today', icon: LuActivity },
+    { href: '/scan', label: 'Scan', icon: LuCamera },
+    { href: '/log', label: 'Diary', icon: LuUtensils },
+    { href: '/analytics', label: 'Analytics', icon: LuTrendingUp },
+    { href: '/insights', label: 'Insights', icon: LuSparkles },
+    { href: '/goals', label: 'Goals', icon: LuTarget },
+    { href: '/profile', label: 'Profile', icon: LuSettings },
 ];
 
 export default function DesktopSidebar() {
@@ -52,9 +52,6 @@ export default function DesktopSidebar() {
                             <h1 className="font-bold text-sm tracking-tight text-[var(--text-primary)] leading-tight truncate">
                                 NutriSnap
                             </h1>
-                            <p className="text-[10px] text-[var(--text-secondary)] font-normal truncate">
-                                AI Health & Nutrition
-                            </p>
                         </div>
                     )}
                 </Link>
@@ -72,7 +69,7 @@ export default function DesktopSidebar() {
 
             {/* Navigation Links */}
             <nav className="flex-1 overflow-y-auto px-3 py-3 space-y-1">
-                {NAV_ITEMS.map(({ href, label, icon: Icon, badge }) => {
+                {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
                     const isActive = pathname === href;
 
                     return (
@@ -93,14 +90,7 @@ export default function DesktopSidebar() {
                             />
 
                             {!collapsed && (
-                                <div className="flex-1 flex items-center justify-between min-w-0">
-                                    <span className="truncate">{label}</span>
-                                    {badge && (
-                                        <span className="text-[9px] uppercase font-bold tracking-wider px-1.5 py-0.2 rounded-full bg-[var(--accent-primary)]/20 text-[var(--accent-primary)] border border-[var(--accent-primary)]/30">
-                                            {badge}
-                                        </span>
-                                    )}
-                                </div>
+                                <span className="truncate">{label}</span>
                             )}
 
                             {/* Active Left Indicator Bar */}
@@ -112,29 +102,13 @@ export default function DesktopSidebar() {
                 })}
             </nav>
 
-            {/* Subtle Telemetry Indicator (when expanded) */}
-            {!collapsed && (
-                <div className="mx-3 my-2 p-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] relative overflow-hidden">
-                    <div className="flex items-center gap-2 mb-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-success)] animate-pulse" />
-                        <span className="text-[11px] font-semibold text-[var(--text-primary)]">Clinical Engine</span>
-                    </div>
-                    <p className="text-[10px] text-[var(--text-secondary)] leading-relaxed">
-                        LangGraph deterministic macro verification & IFCT grounding active.
-                    </p>
-                </div>
-            )}
-
             {/* Footer: User Account & Clean Stacked Theme Switcher */}
             <div className="p-3 border-t border-[var(--border-color)] space-y-2.5">
                 <div className={`flex items-center ${collapsed ? 'justify-center' : 'justify-between'} gap-2`}>
                     <div className="flex items-center gap-2.5 min-w-0">
                         <UserButton />
                         {!collapsed && (
-                            <div className="min-w-0">
-                                <p className="text-xs font-semibold text-[var(--text-primary)] truncate">My Account</p>
-                                <p className="text-[10px] text-[var(--text-secondary)] truncate">NutriSnap Member</p>
-                            </div>
+                            <p className="text-xs font-semibold text-[var(--text-primary)] truncate">My Account</p>
                         )}
                     </div>
 

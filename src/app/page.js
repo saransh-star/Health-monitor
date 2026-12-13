@@ -135,16 +135,11 @@ export default function Dashboard() {
                 <div className="lg:col-span-5 flex flex-col">
                     <section className="nutri-card p-5 sm:p-6 flex flex-col justify-between h-full relative overflow-hidden">
                         <div className="w-full flex items-center justify-between mb-2">
-                            <div>
-                                <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
-                                    Daily Nutrition Energy
-                                </h2>
-                                <p className="text-xs text-[var(--text-secondary)]">
-                                    Caloric budget & burn progress
-                                </p>
-                            </div>
+                            <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
+                                Calories
+                            </h2>
                             <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/20">
-                                {Math.round((calories / target) * 100)}% Target
+                                {Math.round((calories / target) * 100)}%
                             </span>
                         </div>
 

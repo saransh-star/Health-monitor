@@ -731,19 +731,9 @@ Refinement note: ${refinementText}`;
         <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">
             {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-[var(--border-color)]">
-                <div>
-                    <div className="flex items-center gap-2">
-                        <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                            Meal Scanner
-                        </h1>
-                        <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] border border-[var(--accent-primary)]/20">
-                            LangGraph
-                        </span>
-                    </div>
-                    <p className="hidden sm:block text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-                        Deterministic IFCT 2017 & USDA macro verification with Atwater physics guardrails.
-                    </p>
-                </div>
+                <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+                    Scan
+                </h1>
 
                 <div className="flex items-center gap-2">
                     <div className="hidden sm:block">
@@ -941,16 +931,11 @@ Refinement note: ${refinementText}`;
             {/* BARCODE MODE (OFFLINE CATALOG + LIVE SCANNER) */}
             {inputMode === 'barcode' && !isCameraActive && !result && (
                 <div className="nutri-card p-6 space-y-5">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div>
-                            <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                                <LuScanBarcode className="text-[var(--accent-primary)] text-lg" />
-                                <span>Packaged Food &amp; Barcode Scanner</span>
-                            </h2>
-                            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                                Scan an EAN-13/UPC barcode or search our offline FSSAI label catalog for Nutri-Score, NOVA, and healthier swaps.
-                            </p>
-                        </div>
+                    <div className="flex items-center justify-between gap-3">
+                        <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                            <LuScanBarcode className="text-[var(--accent-primary)] text-lg" />
+                            <span>Barcode</span>
+                        </h2>
 
                         <button
                             type="button"
@@ -958,7 +943,7 @@ Refinement note: ${refinementText}`;
                             className="px-4 py-2 rounded-xl bg-[var(--accent-primary)] text-white text-xs font-semibold flex items-center justify-center gap-2 hover:opacity-95 transition-opacity nutri-press shrink-0"
                         >
                             <LuCamera className="text-sm" />
-                            <span>{barcodeDetectorSupported ? 'Scan with Camera' : 'Open Camera'}</span>
+                            <span>{barcodeDetectorSupported ? 'Scan' : 'Camera'}</span>
                         </button>
                     </div>
 
@@ -977,7 +962,7 @@ Refinement note: ${refinementText}`;
                                             lookupBarcodeCode(barcodeInput);
                                         }
                                     }}
-                                    placeholder="Enter barcode (e.g. 8901058851458) or search product name (e.g. Paneer, Oats, Maggi)..."
+                                    placeholder="Barcode or product name..."
                                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent-primary)]"
                                 />
                             </div>
@@ -1018,28 +1003,23 @@ Refinement note: ${refinementText}`;
                     </div>
 
                     {/* Quick-Test Barcode Chips */}
-                    <div className="space-y-2 pt-1">
-                        <span className="text-[11px] font-semibold text-[var(--text-secondary)] uppercase tracking-wider block">
-                            Quick-Test Packaged Barcodes
-                        </span>
-                        <div className="flex flex-wrap gap-2">
-                            {QUICK_BARCODES.map((qb) => (
-                                <button
-                                    key={qb.barcode}
-                                    type="button"
-                                    onClick={() => {
-                                        setBarcodeInput(qb.barcode);
-                                        lookupBarcodeCode(qb.barcode);
-                                    }}
-                                    className="px-3 py-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] hover:border-[var(--accent-primary)] text-xs text-[var(--text-primary)] flex items-center gap-2 transition-colors nutri-press"
-                                >
-                                    <span className="font-medium">{qb.label}</span>
-                                    <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${NUTRI_SCORE_COLORS[qb.score] || 'bg-slate-600 text-white'}`}>
-                                        {qb.score}
-                                    </span>
-                                </button>
-                            ))}
-                        </div>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                        {QUICK_BARCODES.map((qb) => (
+                            <button
+                                key={qb.barcode}
+                                type="button"
+                                onClick={() => {
+                                    setBarcodeInput(qb.barcode);
+                                    lookupBarcodeCode(qb.barcode);
+                                }}
+                                className="px-3 py-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-app)] hover:border-[var(--accent-primary)] text-xs text-[var(--text-primary)] flex items-center gap-2 transition-colors nutri-press"
+                            >
+                                <span className="font-medium">{qb.label}</span>
+                                <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${NUTRI_SCORE_COLORS[qb.score] || 'bg-slate-600 text-white'}`}>
+                                    {qb.score}
+                                </span>
+                            </button>
+                        ))}
                     </div>
                 </div>
             )}
@@ -1191,12 +1171,12 @@ Refinement note: ${refinementText}`;
                                 {analyzing ? (
                                     <>
                                         <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                        <span>LangGraph is verifying ingredients & portions...</span>
+                                        <span>Analyzing...</span>
                                     </>
                                 ) : (
                                     <>
                                         <LuSparkles className="text-base" />
-                                        <span>Analyze with LangGraph</span>
+                                        <span>Analyze</span>
                                     </>
                                 )}
                             </button>
@@ -1208,14 +1188,9 @@ Refinement note: ${refinementText}`;
             {/* TEXT MODE */}
             {inputMode === 'text' && !result && (
                 <div className="nutri-card p-6 space-y-4">
-                    <div>
-                        <h2 className="text-base font-bold text-[var(--text-primary)]">
-                            Describe Your Meal
-                        </h2>
-                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                            Type what you ate in natural language. LangGraph will decompose items, ground against IFCT 2017, and verify Atwater math.
-                        </p>
-                    </div>
+                    <h2 className="text-base font-bold text-[var(--text-primary)]">
+                        Describe Meal
+                    </h2>
 
                     <textarea
                         rows={4}
@@ -1284,18 +1259,8 @@ Refinement note: ${refinementText}`;
 
             {/* SAMPLE DEMOS MODE */}
             {inputMode === 'demo' && !result && (
-                <div className="space-y-4">
-                    <div className="p-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)]">
-                        <span className="text-xs font-semibold text-[var(--text-primary)] block mb-1">
-                            Interactive Sample Meals
-                        </span>
-                        <p className="text-xs text-[var(--text-secondary)]">
-                            Experience instant multimodal nutrition analysis with real nutritional datasets.
-                        </p>
-                    </div>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        {Object.entries(DEMO_MEALS).map(([key, demo]) => (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    {Object.entries(DEMO_MEALS).map(([key, demo]) => (
                             <button
                                 key={key}
                                 type="button"
@@ -1325,7 +1290,6 @@ Refinement note: ${refinementText}`;
                                 </div>
                             </button>
                         ))}
-                    </div>
                 </div>
             )}
 
@@ -1338,14 +1302,9 @@ Refinement note: ${refinementText}`;
                             <div className="w-8 h-8 rounded-full bg-[var(--accent-primary)] text-white flex items-center justify-center shrink-0">
                                 <LuCheck className="text-base" />
                             </div>
-                            <div>
-                                <h3 className="font-bold text-sm text-[var(--text-primary)]">
-                                    {result.isDemo ? 'Demonstration Meal Analysis' : 'LangGraph Clinical Verification Complete'}
-                                </h3>
-                                <p className="text-xs text-[var(--text-secondary)]">
-                                    Review portions and tap &quot;Log This Meal&quot; to save directly into your diary.
-                                </p>
-                            </div>
+                            <h3 className="font-bold text-sm text-[var(--text-primary)]">
+                                Meal Summary
+                            </h3>
                         </div>
 
                         {/* Timestamp Picker */}
@@ -1451,7 +1410,7 @@ Refinement note: ${refinementText}`;
                                 <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div className="text-xs">
                                         <span className="font-bold text-emerald-400 block">
-                                            Healthier Offline Swap (Nutri-Score {result.packagedMeta.healthierSwap.nutriScore})
+                                            Healthier Swap (Nutri-Score {result.packagedMeta.healthierSwap.nutriScore})
                                         </span>
                                         <span className="text-[var(--text-primary)] font-medium">
                                             {result.packagedMeta.healthierSwap.name}
@@ -1488,7 +1447,7 @@ Refinement note: ${refinementText}`;
                     <div className="nutri-card p-4 space-y-2">
                         <span className="text-xs font-semibold text-[var(--text-primary)] flex items-center gap-1.5">
                             <LuSparkles className="text-[var(--accent-primary)] text-xs" />
-                            <span>Refine with AI Instructions</span>
+                            <span>Adjust Meal</span>
                         </span>
                         <div className="flex items-center gap-2">
                             <input

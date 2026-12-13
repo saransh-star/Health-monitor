@@ -57,14 +57,9 @@ export default function HealthVitalsCard({
                     <div className="w-8 h-8 rounded-xl bg-[var(--accent-primary)]/15 text-[var(--accent-primary)] flex items-center justify-center shrink-0">
                         <LuHeartPulse className="text-base" />
                     </div>
-                    <div>
-                        <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
-                            Daily Health Vitals
-                        </h2>
-                        <p className="text-xs text-[var(--text-secondary)]">
-                            Hydration, weight goal & caloric pace
-                        </p>
-                    </div>
+                    <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
+                        Vitals
+                    </h2>
                 </div>
 
                 <Link

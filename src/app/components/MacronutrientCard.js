@@ -53,17 +53,9 @@ export default function MacronutrientCard({
         <section className={`nutri-card p-5 sm:p-6 space-y-5 ${className}`}>
             {/* Header */}
             <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
-                        Macronutrient Balance
-                    </h2>
-                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                        Daily targets & consumption breakdown
-                    </p>
-                </div>
-                <span className="text-[11px] font-semibold text-[var(--text-secondary)] px-2.5 py-1 rounded-full bg-[var(--border-subtle)] border border-[var(--border-color)]">
-                    Target View
-                </span>
+                <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
+                    Macros
+                </h2>
             </div>
 
             {/* 4 Macro Bars Grid */}

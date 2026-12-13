@@ -16,14 +16,9 @@ export default function MobileTopBar() {
                         <circle cx="12" cy="12" r="2" fill="currentColor" />
                     </svg>
                 </div>
-                <div className="flex flex-col">
-                    <span className="font-extrabold text-sm tracking-tight text-[var(--text-primary)] leading-tight">
-                        NutriSnap
-                    </span>
-                    <span className="text-[9px] text-[var(--text-secondary)] font-normal leading-none">
-                        Clinical Health
-                    </span>
-                </div>
+                <span className="font-extrabold text-sm tracking-tight text-[var(--text-primary)] leading-tight">
+                    NutriSnap
+                </span>
             </Link>
 
             {/* Quick Actions: Theme Switcher & User Avatar */}

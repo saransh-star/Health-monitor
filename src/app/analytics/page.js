@@ -116,14 +116,9 @@ export default function AnalyticsPage() {
         <div className="space-y-6 animate-fade-in max-w-5xl mx-auto">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[var(--border-color)]">
-                <div>
-                    <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                        Health Analytics
-                    </h1>
-                    <p className="hidden sm:block text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-                        Interactive historical intake, macronutrient distribution, and habits over time.
-                    </p>
-                </div>
+                <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+                    Analytics
+                </h1>
 
                 <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
                     {/* Time Range Filter: 7, 30, 90 days */}
@@ -211,14 +206,9 @@ export default function AnalyticsPage() {
             {/* Chart 1: Daily Calorie Intake vs Target Line */}
             <section className="nutri-card p-5 sm:p-6 space-y-4">
                 <div className="flex items-center justify-between">
-                    <div>
-                        <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
-                            Calorie Intake Trend
-                        </h2>
-                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                            Daily caloric volume with your target line ({target} kcal)
-                        </p>
-                    </div>
+                    <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
+                        Calorie Trend
+                    </h2>
                     <div className="flex items-center gap-3 text-xs">
                         <div className="flex items-center gap-1.5">
                             <span className="w-3 h-3 rounded-md bg-[#FF6B50]" />
@@ -273,14 +263,9 @@ export default function AnalyticsPage() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* Left: Macronutrient Proportions Donut (5 cols) */}
                 <section className="lg:col-span-5 nutri-card p-5 sm:p-6 space-y-4 flex flex-col justify-between">
-                    <div>
-                        <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
-                            Nutrient Distribution
-                        </h2>
-                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                            Cumulative macro proportions across selected period
-                        </p>
-                    </div>
+                    <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
+                        Macro Split
+                    </h2>
 
                     <div className="h-56 w-full flex items-center justify-center">
                         {macroPieData.length === 0 ? (
@@ -334,14 +319,9 @@ export default function AnalyticsPage() {
 
                 {/* Right: Daily Protein Intake Bar Chart (7 cols) */}
                 <section className="lg:col-span-7 nutri-card p-5 sm:p-6 space-y-4">
-                    <div>
-                        <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
-                            Daily Protein Tracking
-                        </h2>
-                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                            Grams of protein consumed per day
-                        </p>
-                    </div>
+                    <h2 className="text-base font-bold tracking-tight text-[var(--text-primary)]">
+                        Daily Protein
+                    </h2>
 
                     <div className="h-56 sm:h-64 w-full pt-2">
                         <ResponsiveContainer width="100%" height="100%">

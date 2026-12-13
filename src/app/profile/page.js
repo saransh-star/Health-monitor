@@ -40,10 +40,8 @@ import {
     LuCheck,
     LuDownload,
     LuActivity,
-    LuServer,
     LuFlame,
     LuHeart,
-    LuCopy,
 } from 'react-icons/lu';
 
 const ACTIVITY_LEVELS = [
@@ -99,7 +97,6 @@ export default function ProfilePage() {
     });
     const [bioSaved, setBioSaved] = useState(false);
     const [actSaved, setActSaved] = useState(false);
-    const [copiedConfig, setCopiedConfig] = useState(false);
 
     // SWR Instant Hydration
     useEffect(() => {
@@ -301,12 +298,12 @@ export default function ProfilePage() {
             {/* Navigation Tabs */}
             <div className="nutri-segmented overflow-x-auto">
                 {[
-                    { id: 'profile', label: 'Body & Profile', icon: LuUser },
-                    { id: 'biometrics', label: 'Clinical Biometrics & MCP', icon: LuActivity },
-                    { id: 'appearance', label: 'Themes & UI', icon: LuPalette },
-                    { id: 'nutrition', label: 'Dietary Preferences', icon: LuUtensils },
+                    { id: 'profile', label: 'Profile', icon: LuUser },
+                    { id: 'biometrics', label: 'Health Markers', icon: LuActivity },
+                    { id: 'appearance', label: 'Theme', icon: LuPalette },
+                    { id: 'nutrition', label: 'Diet', icon: LuUtensils },
                     { id: 'notifications', label: 'Reminders', icon: LuBell },
-                    { id: 'privacy', label: 'Privacy & Export', icon: LuShield },
+                    { id: 'privacy', label: 'Export', icon: LuShield },
                 ].map(({ id, label, icon: Icon }) => (
                     <button
                         key={id}
@@ -471,17 +468,10 @@ export default function ProfilePage() {
                 <div className="space-y-6">
                     {/* Section A: Clinical Blood Biomarkers */}
                     <section className="nutri-card p-6 space-y-4">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                                    <LuHeart className="text-rose-400 text-lg" />
-                                    <span>Clinical Blood Biomarkers</span>
-                                </h2>
-                                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                                    These lab values calibrate our LangGraph AI verification pipeline for metabolic safety and glycemic swaps.
-                                </p>
-                            </div>
-                        </div>
+                        <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                            <LuHeart className="text-rose-400 text-lg" />
+                            <span>Lab Markers</span>
+                        </h2>
 
                         <form onSubmit={handleSaveBiometrics} className="space-y-4">
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -568,15 +558,10 @@ export default function ProfilePage() {
 
                     {/* Section B: Wearable Daily Energy Expenditure */}
                     <section className="nutri-card p-6 space-y-4">
-                        <div>
-                            <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                                <LuFlame className="text-amber-400 text-lg" />
-                                <span>Wearable Daily Activity (Apple Health / Health Connect)</span>
-                            </h2>
-                            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                                Live daily energy expenditure dynamically scales your carbohydrate replenishment window.
-                            </p>
-                        </div>
+                        <h2 className="text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
+                            <LuFlame className="text-amber-400 text-lg" />
+                            <span>Daily Activity</span>
+                        </h2>
 
                         <form onSubmit={handleSaveActivity} className="space-y-4">
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -633,79 +618,6 @@ export default function ProfilePage() {
                             </div>
                         </form>
                     </section>
-
-                    {/* Section C: Model Context Protocol (MCP) Server Integration */}
-                    <section className="nutri-card p-6 space-y-4">
-                        <div className="flex items-start justify-between gap-3">
-                            <div>
-                                <div className="flex items-center gap-2">
-                                    <LuServer className="text-purple-400 text-lg" />
-                                    <h2 className="text-base font-bold text-[var(--text-primary)]">
-                                        Model Context Protocol (MCP) Integration
-                                    </h2>
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/15 text-purple-400 border border-purple-500/25">
-                                        Live Endpoint
-                                    </span>
-                                </div>
-                                <p className="text-xs text-[var(--text-secondary)] mt-1">
-                                    Connect Claude Desktop, Antigravity, or clinical medical assistants directly to your verified NutriSnap database using standardized MCP JSON-RPC 2.0.
-                                </p>
-                            </div>
-                        </div>
-
-                        <div className="p-3.5 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] space-y-2">
-                            <div className="flex items-center justify-between text-xs">
-                                <span className="font-semibold text-[var(--text-secondary)]">MCP Server Endpoint:</span>
-                                <code className="px-2 py-0.5 rounded bg-[var(--bg-card)] border border-[var(--border-color)] text-[11px] text-purple-400 font-mono">
-                                    {typeof window !== 'undefined' ? `${window.location.origin}/api/mcp` : 'https://nutrisnap.vercel.app/api/mcp'}
-                                </code>
-                            </div>
-
-                            <div className="text-[11px] text-[var(--text-secondary)] pt-2 border-t border-[var(--border-color)] space-y-1">
-                                <span className="font-semibold text-[var(--text-primary)] block">Exposed MCP Tools:</span>
-                                <ul className="list-disc list-inside space-y-0.5 pl-1">
-                                    <li><code className="text-purple-400">get_daily_nutrition</code> — Full daily calories, macro ratios, and IFCT grounded sources</li>
-                                    <li><code className="text-purple-400">get_nutrition_trends</code> — Multi-day macro averages and clinical consistency</li>
-                                    <li><code className="text-purple-400">get_clinical_risk_audit</code> — Correlates diet against HbA1c, glucose, LDL, and blood pressure</li>
-                                    <li><code className="text-purple-400">log_meal_from_external</code> — Programmatic meal logging with LangGraph verification</li>
-                                </ul>
-                            </div>
-                        </div>
-
-                        {/* Desktop Configuration Snippet */}
-                        <div className="space-y-1.5">
-                            <div className="flex items-center justify-between">
-                                <span className="text-[11px] font-semibold text-[var(--text-secondary)]">Claude Desktop Configuration (claude_desktop_config.json):</span>
-                                <button
-                                    type="button"
-                                    onClick={() => {
-                                        const snippet = JSON.stringify({
-                                            mcpServers: {
-                                                nutrisnap: {
-                                                    url: typeof window !== 'undefined' ? `${window.location.origin}/api/mcp` : 'https://nutrisnap.vercel.app/api/mcp'
-                                                }
-                                            }
-                                        }, null, 2);
-                                        navigator.clipboard.writeText(snippet);
-                                        setCopiedConfig(true);
-                                        setTimeout(() => setCopiedConfig(false), 2000);
-                                    }}
-                                    className="text-[11px] text-purple-400 hover:underline flex items-center gap-1 font-medium cursor-pointer"
-                                >
-                                    {copiedConfig ? <><LuCheck className="text-xs" /> Copied!</> : <><LuCopy className="text-xs" /> Copy JSON</>}
-                                </button>
-                            </div>
-                            <pre className="p-3 rounded-xl bg-black/60 border border-[var(--border-color)] text-[11px] text-purple-300 font-mono overflow-x-auto">
-{`{
-  "mcpServers": {
-    "nutrisnap": {
-      "url": "${typeof window !== 'undefined' ? window.location.origin : 'https://nutrisnap.vercel.app'}/api/mcp"
-    }
-  }
-}`}
-                            </pre>
-                        </div>
-                    </section>
                 </div>
             )}
 
@@ -713,14 +625,9 @@ export default function ProfilePage() {
             {activeTab === 'appearance' && (
                 <div className="space-y-6">
                     <section className="nutri-card p-6 space-y-4">
-                        <div>
-                            <h2 className="text-base font-bold text-[var(--text-primary)]">
-                                Six Production Visual Themes
-                            </h2>
-                            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                                Every theme adapts backgrounds, surface hierarchy, and accents while preserving identical layout logic and accessibility.
-                            </p>
-                        </div>
+                        <h2 className="text-base font-bold text-[var(--text-primary)]">
+                            Theme
+                        </h2>
 
                         {/* Grid of 6 Themes */}
                         <ThemeSwitcher variant="grid" />
@@ -728,18 +635,13 @@ export default function ProfilePage() {
                 </div>
             )}
 
-            {/* TAB 3: DIETARY PREFERENCES */}
+            {/* TAB 4: DIETARY PREFERENCES */}
             {activeTab === 'nutrition' && (
                 <div className="nutri-card p-6 space-y-4">
                     <div className="flex items-center justify-between">
-                        <div>
-                            <h2 className="text-base font-bold text-[var(--text-primary)]">
-                                Dietary & Ingredient Preferences
-                            </h2>
-                            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                                Informs LangGraph clinical rules and coaching tips when suggesting food alternatives.
-                            </p>
-                        </div>
+                        <h2 className="text-base font-bold text-[var(--text-primary)]">
+                            Dietary Preferences
+                        </h2>
                         {prefsSaved && (
                             <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
                                 <LuCheck /> Saved
@@ -776,14 +678,9 @@ export default function ProfilePage() {
             {activeTab === 'notifications' && (
                 <div className="nutri-card p-6 space-y-5">
                     <div className="flex items-center justify-between">
-                        <div>
-                            <h2 className="text-base font-bold text-[var(--text-primary)]">
-                                Wellness Reminders & Alerts
-                            </h2>
-                            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                                Keep nutrition logging gentle, consistent, and supportive.
-                            </p>
-                        </div>
+                        <h2 className="text-base font-bold text-[var(--text-primary)]">
+                            Reminders
+                        </h2>
                         {notifSaved && (
                             <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1">
                                 <LuCheck /> Saved
@@ -843,23 +740,15 @@ export default function ProfilePage() {
                 </div>
             )}
 
-            {/* TAB 5: PRIVACY & DATA EXPORT */}
+            {/* TAB 5: DATA EXPORT */}
             {activeTab === 'privacy' && (
-                <div className="nutri-card p-6 space-y-5">
-                    <div>
-                        <h2 className="text-base font-bold text-[var(--text-primary)]">
-                            Data Portability & Privacy
-                        </h2>
-                        <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                            You retain complete ownership of your health records, food logs, and weigh-ins.
-                        </p>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-[var(--bg-app)] border border-[var(--border-color)] space-y-2 text-xs text-[var(--text-secondary)]">
-                        <p className="leading-relaxed">
-                            All meal logs, weights, and profile information are stored in your secure PostgreSQL database via Neon Serverless (or local browser storage in Guest Mode). Nutritional verification runs locally through the LangGraph Clinical Engine with zero external AI API calls.
-                        </p>
-                    </div>
+                <div className="nutri-card p-6 space-y-4">
+                    <h2 className="text-base font-bold text-[var(--text-primary)]">
+                        Export Data
+                    </h2>
+                    <p className="text-xs text-[var(--text-secondary)]">
+                        Download a copy of your meals, weights, and profile as JSON.
+                    </p>
 
                     <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
                         <button

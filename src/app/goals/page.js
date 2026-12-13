@@ -6,12 +6,10 @@ import { getGuestProfile, saveGuestProfile } from '../lib/guestStore';
 import { useUser } from '@clerk/nextjs';
 import ThemeSwitcher from '../components/ThemeSwitcher';
 import {
-    LuTarget,
     LuFlame,
     LuScale,
     LuDroplets,
     LuCheck,
-    LuInfo,
     LuSave,
 } from 'react-icons/lu';
 
@@ -128,26 +126,13 @@ export default function GoalsPage() {
         <div className="space-y-6 animate-fade-in max-w-4xl mx-auto">
             {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-[var(--border-color)]">
-                <div>
-                    <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
-                        Goals & Targets
-                    </h1>
-                    <p className="hidden sm:block text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-                        Customize your daily energy budget, macronutrient proportions, hydration, and target weight.
-                    </p>
-                </div>
+                <h1 className="text-xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+                    Goals
+                </h1>
 
                 <div className="hidden sm:block">
                     <ThemeSwitcher variant="dropdown" />
                 </div>
-            </div>
-
-            {/* Disclaimer notice */}
-            <div className="p-3.5 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-card)] flex items-start gap-3 text-xs text-[var(--text-secondary)]">
-                <LuInfo className="text-[var(--accent-primary)] text-base shrink-0 mt-0.5" />
-                <p className="leading-relaxed">
-                    User-configured targets are personal estimates for self-tracking. They do not constitute prescribed medical or clinical nutritional therapy. Consult a registered dietitian for tailored medical advice.
-                </p>
             </div>
 
             <form onSubmit={handleSave} className="space-y-6">
@@ -158,14 +143,9 @@ export default function GoalsPage() {
                             <div className="w-9 h-9 rounded-xl bg-orange-500/15 text-orange-400 flex items-center justify-center">
                                 <LuFlame className="text-lg" />
                             </div>
-                            <div>
-                                <h2 className="text-base font-bold text-[var(--text-primary)]">
-                                    Daily Calorie Target
-                                </h2>
-                                <p className="text-xs text-[var(--text-secondary)]">
-                                    Base daily energy allowance for weight maintenance or fat loss
-                                </p>
-                            </div>
+                            <h2 className="text-base font-bold text-[var(--text-primary)]">
+                                Daily Calories
+                            </h2>
                         </div>
 
                         <div className="flex items-center gap-1.5">
@@ -216,16 +196,11 @@ export default function GoalsPage() {
                 {/* 2. Macronutrient Target Distribution */}
                 <section className="nutri-card p-6 space-y-5">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                        <div>
-                            <h2 className="text-base font-bold text-[var(--text-primary)]">
-                                Macronutrient Split
-                            </h2>
-                            <p className="text-xs text-[var(--text-secondary)] mt-0.5">
-                                Fine-tune your daily grams of Protein, Carbohydrates, Fat, and Fiber.
-                            </p>
-                        </div>
+                        <h2 className="text-base font-bold text-[var(--text-primary)]">
+                            Macros
+                        </h2>
                         <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-[var(--bg-card-elevated)] border border-[var(--border-color)] text-[var(--text-secondary)] tabular-nums self-start sm:self-auto">
-                            Macro Sum: <strong className="text-[var(--text-primary)]">{computedCal.toLocaleString()}</strong> / {calories.toLocaleString()} kcal
+                            Sum: <strong className="text-[var(--text-primary)]">{computedCal.toLocaleString()}</strong> / {calories.toLocaleString()} kcal
                         </span>
                     </div>
 

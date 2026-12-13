@@ -19,8 +19,8 @@ export const viewport = {
 };
 
 export const metadata = {
-    title: 'NutriSnap — LangGraph Clinical Nutrition & Health Monitor',
-    description: 'Track nutrition with a deterministic LangGraph verification pipeline, IFCT 2017 clinical grounding, and personal health analytics.',
+    title: 'NutriSnap — Nutrition & Health',
+    description: 'Simple daily nutrition, meal, and health tracking.',
     manifest: '/manifest.json',
     appleWebApp: {
         capable: true,
@@ -32,7 +32,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
     return (
         <ClerkProvider>
-            <html lang="en" suppressHydrationWarning data-theme="ai-nebula" className="dark">
+            <html lang="en" suppressHydrationWarning data-theme="warm-minimal" className="light">
                 <head>
                     <meta name="apple-mobile-web-app-capable" content="yes" />
                     <link rel="apple-touch-icon" href="/icons/apple_icon.png" />
@@ -41,11 +41,11 @@ export default function RootLayout({ children }) {
                             __html: `
                                 try {
                                     const paramTheme = new URLSearchParams(window.location.search).get('theme');
-                                    const saved = paramTheme || localStorage.getItem('nutrisnap-theme') || 'ai-nebula';
+                                    const saved = paramTheme || localStorage.getItem('nutrisnap-theme') || 'warm-minimal';
                                     let effective = saved;
                                     if (saved === 'system') {
                                         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                                        effective = prefersDark ? 'ai-nebula' : 'clinical-light';
+                                        effective = prefersDark ? 'ai-nebula' : 'warm-minimal';
                                     }
                                     const root = document.documentElement;
                                     root.setAttribute('data-theme', effective);
